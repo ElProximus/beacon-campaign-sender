@@ -321,18 +321,21 @@ class Bcsend_Subscriber_Ingest {
 			return 0;
 		}
 
+		// Read the ID before logging: the log write replaces insert_id.
+		$subscriber_id = (int) $wpdb->insert_id;
+
 		self::log_event(
 			'subscriber_ingest',
 			'Subscriber ingest queued',
 			array(
-				'subscriber_id' => (int) $wpdb->insert_id,
+				'subscriber_id' => $subscriber_id,
 				'email'         => $payload['email'],
 				'source'        => $payload['source'],
 				'list_ids'      => $list_ids,
 			)
 		);
 
-		return (int) $wpdb->insert_id;
+		return $subscriber_id;
 	}
 
 	/**

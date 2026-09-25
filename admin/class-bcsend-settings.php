@@ -246,11 +246,17 @@ class Bcsend_Settings {
 		// Abilities Bridge.
 		$sanitized['abilities_bridge_enabled'] = isset( $input['abilities_bridge_enabled'] ) ? 1 : 0;
 
-		// Logs.
-		$sanitized['log_retention_days'] = isset( $input['log_retention_days'] ) ? absint( $input['log_retention_days'] ) : 30;
-		if ( 0 === $sanitized['log_retention_days'] ) {
-			$sanitized['log_retention_days'] = 30;
+		// Compliance: postal mailing address printed in every campaign footer.
+		$sanitized['mailing_address'] = isset( $input['mailing_address'] ) ? trim( sanitize_textarea_field( $input['mailing_address'] ) ) : '';
+
+		// Retention (days), one value per kind of data.
+		foreach ( self::retention_defaults() as $retention_key => $retention_default ) {
+			$days                        = isset( $input[ $retention_key ] ) ? absint( $input[ $retention_key ] ) : self::get_retention_days( $retention_key );
+			$sanitized[ $retention_key ] = $days > 0 ? min( $days, 3650 ) : $retention_default;
 		}
+		// Legacy single value, still read by older code paths and add-ons.
+		$sanitized['log_retention_days'] = $sanitized['retention_logs_days'];
+
 		$sanitized['email_log_detail_level'] = isset( $input['email_log_detail_level'] ) && in_array( $input['email_log_detail_level'], array( 'minimal', 'full' ), true )
 			? $input['email_log_detail_level']
 			: 'minimal';
@@ -590,6 +596,50 @@ class Bcsend_Settings {
 	}
 
 	/**
+	 * Retention settings and their defaults (days).
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return array<string, int>
+	 */
+	public static function retention_defaults() {
+		return array(
+			'retention_logs_days'      => 30,
+			'retention_email_log_days' => 30,
+			'retention_sends_days'     => 90,
+			'retention_events_days'    => 30,
+			'retention_intake_days'    => 90,
+		);
+	}
+
+	/**
+	 * Days to keep one kind of data.
+	 *
+	 * Sites that saved the old single "Log Retention" value keep it for logs
+	 * and the Email Log until they change the new fields.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $key One of the retention_defaults() keys.
+	 * @return int
+	 */
+	public static function get_retention_days( $key ) {
+		$defaults = self::retention_defaults();
+		$stored   = get_option( self::OPTION_NAME, array() );
+		$stored   = is_array( $stored ) ? $stored : array();
+
+		if ( isset( $stored[ $key ] ) && absint( $stored[ $key ] ) > 0 ) {
+			return absint( $stored[ $key ] );
+		}
+
+		if ( in_array( $key, array( 'retention_logs_days', 'retention_email_log_days' ), true ) && ! empty( $stored['log_retention_days'] ) ) {
+			return max( 1, absint( $stored['log_retention_days'] ) );
+		}
+
+		return isset( $defaults[ $key ] ) ? $defaults[ $key ] : 30;
+	}
+
+	/**
 	 * Get decrypted plugin settings.
 	 *
 	 * Retrieves settings from the database and decrypts all
@@ -639,7 +689,12 @@ class Bcsend_Settings {
 			'subscribe_terms_link_text'     => __( 'Terms of Service', 'beacon-campaign-sender' ),
 			'subscribe_custom_css'          => '',
 			'subscribe_enabled'             => 1,
+			'mailing_address'               => '',
 		);
+
+		foreach ( array_keys( self::retention_defaults() ) as $retention_key ) {
+			$defaults[ $retention_key ] = self::get_retention_days( $retention_key );
+		}
 
 		$settings = wp_parse_args( $settings, $defaults );
 

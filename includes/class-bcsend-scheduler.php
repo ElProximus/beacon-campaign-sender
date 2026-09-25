@@ -561,9 +561,8 @@ class Bcsend_Scheduler {
 	 * @return void
 	 */
 	public static function handle_cleanup_logs() {
-		$settings       = get_option( 'bcsend_settings', array() );
-		$retention_days = isset( $settings['log_retention_days'] ) ? (int) $settings['log_retention_days'] : 30;
-		$retention_days = max( 1, $retention_days );
+		$retention_days = Bcsend_Settings::get_retention_days( 'retention_logs_days' );
+		$email_log_days = Bcsend_Settings::get_retention_days( 'retention_email_log_days' );
 
 		Bcsend_Logger::log(
 			'scheduler',
@@ -572,12 +571,19 @@ class Bcsend_Scheduler {
 				array(
 					'action'         => 'cleanup_logs_start',
 					'retention_days' => $retention_days,
+					'email_log_days' => $email_log_days,
 				)
 			)
 		);
 
 		Bcsend_Logger::delete_old_logs( $retention_days );
-		Bcsend_Email_Log::delete_old( $retention_days );
+		Bcsend_Email_Log::delete_old( $email_log_days );
+
+		/**
+		 * Fires during the daily cleanup so other data stores can prune
+		 * themselves by their own retention settings.
+		 */
+		do_action( 'bcsend_daily_cleanup' );
 		Bcsend_Ai_Jobs::purge_old();
 		Bcsend_Devices::purge_stale();
 

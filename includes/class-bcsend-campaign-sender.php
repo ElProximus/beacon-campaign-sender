@@ -228,6 +228,26 @@ class Bcsend_Campaign_Sender {
 			array( '%d' )
 		);
 
+		// Anti-spam laws require a postal address in every marketing email;
+		// the composer and scheduler already refuse without one, this catches
+		// a campaign scheduled before the address was removed.
+		if ( ! Bcsend_Compliance::has_mailing_address() ) {
+			$error_message = Bcsend_Compliance::missing_address_error()->get_error_message();
+			Bcsend_Logger::log( 'campaign_send', 'Email failed: ' . $error_message, wp_json_encode( array( 'campaign_id' => $campaign_id ) ), 'error' );
+			$wpdb->update(
+				$table,
+				array(
+					'email_status'  => 'failed',
+					'attempt_count' => (int) $campaign->attempt_count + 1,
+					'last_error'    => $error_message,
+				),
+				array( 'id' => $campaign_id ),
+				array( '%s', '%d', '%s' ),
+				array( '%d' )
+			);
+			return;
+		}
+
 		$brevo = new Bcsend_Brevo_API();
 
 		if ( ! $brevo->is_configured() ) {

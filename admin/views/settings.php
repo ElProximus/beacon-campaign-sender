@@ -21,6 +21,7 @@ $env        = Bcsend_Environment::get_instance();
 
 $settings_tabs                       = array(
 	'brevo'            => __( 'Brevo', 'beacon-campaign-sender' ),
+	'sending'          => __( 'Sending', 'beacon-campaign-sender' ),
 	'push'             => __( 'Push', 'beacon-campaign-sender' ),
 	'social'           => __( 'Social', 'beacon-campaign-sender' ),
 	'brand-voice'      => __( 'Brand Voice', 'beacon-campaign-sender' ),
@@ -357,6 +358,49 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 							);
 							?>
 						</p>
+					</td>
+				</tr>
+			</table>
+		</div>
+
+		<!-- Sending Tab -->
+		<div class="bcsend-tab-content" <?php echo ( 'sending' !== $active_tab ) ? 'style="display:none;"' : 'style="display:block;"'; ?> id="bcsend-tab-sending">
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row">
+						<label for="bcsend-mailing-address"><?php esc_html_e( 'Mailing Address', 'beacon-campaign-sender' ); ?></label>
+					</th>
+					<td>
+						<textarea id="bcsend-mailing-address"
+								name="<?php echo esc_attr( Bcsend_Settings::OPTION_NAME ); ?>[mailing_address]"
+								rows="4"
+								class="large-text"
+								placeholder="<?php esc_attr_e( "Example Company\n123 Main Street\nSpringfield, ST 12345\nUSA", 'beacon-campaign-sender' ); ?>"><?php echo esc_textarea( $settings['mailing_address'] ); ?></textarea>
+						<?php if ( '' === trim( (string) $settings['mailing_address'] ) ) : ?>
+							<p class="bcsend-field-error"><?php esc_html_e( 'Required before any campaign can be sent.', 'beacon-campaign-sender' ); ?></p>
+						<?php endif; ?>
+						<p class="description">
+							<?php
+							printf(
+								/* translators: %s: merge tag */
+								esc_html__( 'Anti-spam laws (such as CAN-SPAM) require a valid postal address, a street address or a registered PO box, in every marketing email. Beacon prints it in each campaign\'s footer above the unsubscribe link. To place it yourself, put %s in the email; Beacon then will not add it twice.', 'beacon-campaign-sender' ),
+								'<code>{{mailing_address}}</code>'
+							);
+							?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Email Authentication', 'beacon-campaign-sender' ); ?></th>
+					<td>
+						<div id="bcsend-auth-check" class="bcsend-auth-check" data-loaded="0">
+							<p class="description"><?php esc_html_e( 'Checking SPF, DKIM and DMARC for your From domain...', 'beacon-campaign-sender' ); ?></p>
+						</div>
+						<p>
+							<button type="button" class="button" id="bcsend-auth-recheck"><?php esc_html_e( 'Re-check', 'beacon-campaign-sender' ); ?></button>
+							<span class="bcsend-inline-status" id="bcsend-auth-recheck-status"></span>
+						</p>
+						<p class="description"><?php esc_html_e( 'Gmail, Yahoo and Outlook expect SPF, DKIM and DMARC on the domain you send from. Beacon only reads your DNS; add or fix records at your DNS host. Results are cached for an hour.', 'beacon-campaign-sender' ); ?></p>
 					</td>
 				</tr>
 			</table>
@@ -1095,31 +1139,52 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 		<!-- Logs Tab -->
 		<div class="bcsend-tab-content" <?php echo ( 'logs' !== $active_tab ) ? 'style="display:none;"' : 'style="display:block;"'; ?> id="bcsend-tab-logs">
 			<table class="form-table" role="presentation">
+				<?php
+				$bcsend_retention_fields = array(
+					'retention_logs_days'      => array( __( 'Activity Logs', 'beacon-campaign-sender' ), __( 'Beacon\'s own activity and error log (Logs screen).', 'beacon-campaign-sender' ) ),
+					'retention_email_log_days' => array( __( 'Email Log', 'beacon-campaign-sender' ), __( 'Record of every email the site sent through Beacon.', 'beacon-campaign-sender' ) ),
+					'retention_sends_days'     => array( __( 'Per-Recipient Send Details', 'beacon-campaign-sender' ), __( 'Who received each campaign and what happened to that email. Campaign totals are kept after these are deleted.', 'beacon-campaign-sender' ) ),
+					'retention_events_days'    => array( __( 'Provider Reports', 'beacon-campaign-sender' ), __( 'Delivery, bounce, complaint, open and click reports, including IP address and browser for opens and clicks.', 'beacon-campaign-sender' ) ),
+					'retention_intake_days'    => array( __( 'Sign-up Records', 'beacon-campaign-sender' ), __( 'Raw sign-up form submissions (the audit trail). Contacts themselves are kept.', 'beacon-campaign-sender' ) ),
+				);
+				// Per-recipient sends and provider reports only exist when
+				// Beacon itself sends (Amazon SES); Brevo keeps its own.
+				if ( 'ses' !== bcsend_get_email_provider_slug() ) {
+					unset( $bcsend_retention_fields['retention_sends_days'], $bcsend_retention_fields['retention_events_days'] );
+				}
+				?>
+				<?php foreach ( $bcsend_retention_fields as $bcsend_retention_key => $bcsend_retention_meta ) : ?>
+					<tr>
+						<th scope="row">
+							<label for="bcsend-<?php echo esc_attr( str_replace( '_', '-', $bcsend_retention_key ) ); ?>"><?php echo esc_html( $bcsend_retention_meta[0] ); ?></label>
+						</th>
+						<td>
+							<input type="number"
+									id="bcsend-<?php echo esc_attr( str_replace( '_', '-', $bcsend_retention_key ) ); ?>"
+									name="<?php echo esc_attr( Bcsend_Settings::OPTION_NAME ); ?>[<?php echo esc_attr( $bcsend_retention_key ); ?>]"
+									value="<?php echo esc_attr( $settings[ $bcsend_retention_key ] ); ?>"
+									min="1"
+									max="3650"
+									class="small-text" />
+							<?php esc_html_e( 'days', 'beacon-campaign-sender' ); ?>
+							<p class="description"><?php echo esc_html( $bcsend_retention_meta[1] ); ?></p>
+						</td>
+					</tr>
+				<?php endforeach; ?>
 				<tr>
-					<th scope="row">
-						<label for="bcsend-log-retention"><?php esc_html_e( 'Log Retention (days)', 'beacon-campaign-sender' ); ?></label>
-					</th>
+					<th scope="row"><?php esc_html_e( 'Email Log Privacy Mode', 'beacon-campaign-sender' ); ?></th>
 					<td>
-						<input type="number"
-								id="bcsend-log-retention"
-								name="<?php echo esc_attr( Bcsend_Settings::OPTION_NAME ); ?>[log_retention_days]"
-								value="<?php echo esc_attr( $settings['log_retention_days'] ); ?>"
-								min="1"
-								max="365"
-								class="small-text" />
-						<p class="description"><?php esc_html_e( 'Number of days to retain operational logs and email log entries. Campaign history is kept permanently regardless of this setting.', 'beacon-campaign-sender' ); ?></p>
-					</td>
-				</tr>
-				<tr>
-					<th scope="row">
-						<label for="bcsend-email-log-detail-level"><?php esc_html_e( 'Email Log Privacy Mode', 'beacon-campaign-sender' ); ?></label>
-					</th>
-					<td>
-						<select id="bcsend-email-log-detail-level" name="<?php echo esc_attr( Bcsend_Settings::OPTION_NAME ); ?>[email_log_detail_level]">
-							<option value="minimal" <?php selected( $settings['email_log_detail_level'], 'minimal' ); ?>><?php esc_html_e( 'Minimal metadata only', 'beacon-campaign-sender' ); ?></option>
-							<option value="full" <?php selected( $settings['email_log_detail_level'], 'full' ); ?>><?php esc_html_e( 'Full content and resend support', 'beacon-campaign-sender' ); ?></option>
-						</select>
-						<p class="description"><?php esc_html_e( 'Minimal mode stores recipient, sender, subject, status, and delivery metadata only. Full mode also stores body, headers, CC/BCC, and attachments metadata so email previews and resend can work.', 'beacon-campaign-sender' ); ?></p>
+						<fieldset class="bcsend-segmented" aria-label="<?php esc_attr_e( 'Email Log Privacy Mode', 'beacon-campaign-sender' ); ?>">
+							<label>
+								<input type="radio" name="<?php echo esc_attr( Bcsend_Settings::OPTION_NAME ); ?>[email_log_detail_level]" value="minimal" <?php checked( $settings['email_log_detail_level'], 'minimal' ); ?> />
+								<span><?php esc_html_e( 'Minimal', 'beacon-campaign-sender' ); ?></span>
+							</label>
+							<label>
+								<input type="radio" name="<?php echo esc_attr( Bcsend_Settings::OPTION_NAME ); ?>[email_log_detail_level]" value="full" <?php checked( $settings['email_log_detail_level'], 'full' ); ?> />
+								<span><?php esc_html_e( 'Full', 'beacon-campaign-sender' ); ?></span>
+							</label>
+						</fieldset>
+						<p class="description"><?php esc_html_e( 'Minimal stores recipient, sender, subject, status and delivery details only. Full also stores the body, headers, CC/BCC and attachment names so you can preview and resend emails.', 'beacon-campaign-sender' ); ?></p>
 					</td>
 				</tr>
 			</table>

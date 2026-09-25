@@ -2053,3 +2053,212 @@ body.bcsend-focus-mode .bcsend-card-recent-campaigns table {
     border: 0;
     background: #fff;
 }
+
+/* ============================================================
+   Shared controls (1.2.0): inline status, field errors, segmented
+   buttons, radio cards, toggles, email-authentication table
+   ============================================================ */
+
+.bcsend-inline-status {
+    font-size: 12px;
+    color: var(--bcsend-text-muted);
+    margin-left: 6px;
+}
+
+.bcsend-inline-status.is-error,
+.bcsend-field-error {
+    color: var(--bcsend-danger);
+    font-weight: 600;
+}
+
+.bcsend-inline-status.is-warning {
+    color: var(--bcsend-warning);
+    font-weight: 600;
+}
+
+.bcsend-inline-status.is-success {
+    color: var(--bcsend-success);
+    font-weight: 600;
+}
+
+.bcsend-field-error {
+    margin: 6px 0 0;
+}
+
+.bcsend-status-error {
+    background: #fdecea;
+    color: var(--bcsend-danger);
+}
+
+/* Two-to-four mutually exclusive choices shown as joined buttons. */
+.bcsend-segmented {
+    display: inline-flex;
+    border: 1px solid var(--bcsend-border-strong);
+    border-radius: var(--bcsend-radius-sm);
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+}
+
+.bcsend-segmented label {
+    position: relative;
+    margin: 0;
+}
+
+.bcsend-segmented label + label {
+    border-left: 1px solid var(--bcsend-border-strong);
+}
+
+.bcsend-segmented input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+}
+
+.bcsend-segmented span {
+    display: inline-block;
+    padding: 6px 16px;
+    background: var(--bcsend-surface);
+    color: var(--bcsend-text);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.bcsend-segmented input:checked + span {
+    background: var(--bcsend-primary);
+    color: #fff;
+}
+
+.bcsend-segmented input:focus-visible + span {
+    outline: 2px solid var(--bcsend-primary-dark);
+    outline-offset: -3px;
+}
+
+/* Larger choices (e.g. the email provider) shown as selectable cards. */
+.bcsend-choice-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.bcsend-choice-card {
+    position: relative;
+    display: block;
+    width: 260px;
+    max-width: 100%;
+    padding: 14px 16px 14px 42px;
+    border: 2px solid var(--bcsend-border);
+    border-radius: var(--bcsend-radius-md);
+    background: var(--bcsend-surface);
+    cursor: pointer;
+}
+
+.bcsend-choice-card input {
+    position: absolute;
+    left: 14px;
+    top: 16px;
+    margin: 0;
+}
+
+.bcsend-choice-card strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--bcsend-text);
+}
+
+.bcsend-choice-card span {
+    color: var(--bcsend-text-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.bcsend-choice-card.is-selected,
+.bcsend-choice-card:has(input:checked) {
+    border-color: var(--bcsend-primary);
+    background: #f2f8fc;
+}
+
+.bcsend-auth-domain + .bcsend-auth-domain {
+    margin-top: 16px;
+}
+
+.bcsend-auth-table th {
+    width: 70px;
+    font-weight: 700;
+}
+
+.bcsend-auth-table td:nth-child(2) {
+    width: 90px;
+}
+
+.bcsend-auth-found {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 11px;
+    word-break: break-all;
+}
+
+.bcsend-card-sending-health {
+    margin-bottom: 20px;
+}
+
+.bcsend-health-list {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+}
+
+.bcsend-health-list li {
+    position: relative;
+    margin: 6px 0;
+    padding-left: 22px;
+}
+
+.bcsend-health-list li::before {
+    content: "\2022";
+    position: absolute;
+    left: 6px;
+    color: var(--bcsend-text-soft);
+}
+
+.bcsend-health-list li.is-ok::before {
+    content: "\2713";
+    left: 2px;
+    color: var(--bcsend-success);
+    font-weight: 700;
+}
+
+.bcsend-health-list li.is-warning::before {
+    content: "!";
+    left: 6px;
+    color: var(--bcsend-warning);
+    font-weight: 700;
+}
+
+.bcsend-health-list li.is-error {
+    color: var(--bcsend-danger);
+    font-weight: 600;
+}
+
+.bcsend-health-list li.is-error::before {
+    content: "\2716";
+    left: 2px;
+    color: var(--bcsend-danger);
+}
+
+.bcsend-postmaster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+.bcsend-postmaster .description {
+    flex: 1 1 260px;
+}

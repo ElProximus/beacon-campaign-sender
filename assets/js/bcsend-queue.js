@@ -195,7 +195,11 @@
                             window.location.reload();
                         } else {
                             var errMsg = (response.data && response.data.message) ? response.data.message : 'Send failed.';
-                            Bcsend.notify(errMsg, 'error');
+                            var $status = $btn.siblings('.bcsend-row-status');
+                            if (!$status.length) {
+                                $status = $('<span class="bcsend-inline-status bcsend-row-status is-error"></span>').insertAfter($btn.parent().children().last());
+                            }
+                            $status.text(errMsg);
                             $btn.text('Send Now').data('confirming', false);
                         }
                     });

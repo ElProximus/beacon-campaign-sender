@@ -536,20 +536,9 @@ class Bcsend_Brevo_API {
 	 * @return array Campaign request body.
 	 */
 	private function build_campaign_body( $data ) {
-		$html_content = isset( $data['htmlContent'] ) ? $data['htmlContent'] : '';
-
-		// Inject Brevo unsubscribe link if not already present.
-		if ( false === strpos( $html_content, '{{ unsubscribe }}' ) ) {
-			$unsub_html = '<p style="text-align:center;font-size:12px;color:#999;margin-top:30px;">'
-				. '<a href="{{ unsubscribe }}" style="color:#999;">Unsubscribe</a></p>';
-
-			// Insert before </body> if it exists, otherwise append.
-			if ( false !== stripos( $html_content, '</body>' ) ) {
-				$html_content = str_ireplace( '</body>', $unsub_html . '</body>', $html_content );
-			} else {
-				$html_content .= $unsub_html;
-			}
-		}
+		// Fill the mailing address and template placeholders, and add the
+		// footer parts still missing (postal address, Brevo unsubscribe link).
+		$html_content = Bcsend_Compliance::prepare_brevo_html( isset( $data['htmlContent'] ) ? $data['htmlContent'] : '' );
 
 		$campaign_body = array(
 			'sender'      => array(

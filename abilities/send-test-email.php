@@ -134,6 +134,24 @@ function bcsend_ability_send_test_email( $input = array() ) {
 		$html_content = '<html><body><h1>Test Email</h1><p>This is a test email from Beacon Campaign Sender.</p></body></html>';
 	}
 
+	// Show the footer readers will get. A test has no subscriber, so the
+	// unsubscribe link points at the site instead of a real unsubscribe page.
+	$test_user    = wp_get_current_user();
+	$html_content = Bcsend_Merge_Tags::render(
+		$html_content,
+		array(
+			'first_name'      => $test_user->exists() ? $test_user->first_name : '',
+			'last_name'       => $test_user->exists() ? $test_user->last_name : '',
+			'email'           => $to_email,
+			'unsubscribe_url' => home_url( '/' ),
+		)
+	);
+	$html_content = str_replace( Bcsend_Compliance::BREVO_UNSUBSCRIBE_TAG, home_url( '/' ), $html_content );
+	$html_content = Bcsend_Compliance::apply_footer(
+		Bcsend_Compliance::fill_legacy_placeholders( $html_content, home_url( '/' ) ),
+		home_url( '/' )
+	);
+
 	$settings = Bcsend_Settings::get_settings();
 	$api_key  = isset( $settings['brevo_api_key'] ) ? $settings['brevo_api_key'] : '';
 

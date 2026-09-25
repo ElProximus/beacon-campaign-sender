@@ -736,6 +736,7 @@ if ( ! empty( $social_posts ) ) {
 
 	<!-- Sticky Bottom Bar -->
 	<div class="bcsend-composer-bottom-bar">
+		<div id="bcsend-presend-notes" class="bcsend-presend-notes" aria-live="polite" hidden></div>
 		<div class="bcsend-bottom-bar-inner">
 			<span id="bcsend-save-status" class="bcsend-inline-status"></span>
 			<button type="button" class="button" id="bcsend-send-test-email" title="<?php esc_attr_e( 'Send a test email to yourself via Brevo', 'beacon-campaign-sender' ); ?>">

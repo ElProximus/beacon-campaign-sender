@@ -117,6 +117,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 		</div>
 	</div>
 
+	<!-- Sending Health -->
+	<div class="bcsend-dashboard-card bcsend-card-sending-health" id="bcsend-sending-health">
+		<h2><?php esc_html_e( 'Sending Health', 'beacon-campaign-sender' ); ?></h2>
+		<ul class="bcsend-health-list">
+			<?php if ( Bcsend_Compliance::has_mailing_address() ) : ?>
+				<li class="is-ok"><?php esc_html_e( 'Mailing address is set and printed in every campaign footer.', 'beacon-campaign-sender' ); ?></li>
+			<?php else : ?>
+				<li class="is-error">
+					<?php esc_html_e( 'No mailing address yet. Campaigns cannot be sent until you add one.', 'beacon-campaign-sender' ); ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=bcsend-settings&tab=sending' ) ); ?>"><?php esc_html_e( 'Add it in Settings', 'beacon-campaign-sender' ); ?></a>
+				</li>
+			<?php endif; ?>
+			<li>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=bcsend-settings&tab=sending' ) ); ?>"><?php esc_html_e( 'Check SPF, DKIM and DMARC for your sending domain', 'beacon-campaign-sender' ); ?></a>
+			</li>
+		</ul>
+		<?php do_action( 'bcsend_dashboard_sending_health' ); ?>
+		<p class="bcsend-postmaster">
+			<a href="https://postmaster.google.com/" target="_blank" rel="noopener noreferrer" class="button"><?php esc_html_e( 'Open Google Postmaster Tools', 'beacon-campaign-sender' ); ?> &#8599;</a>
+			<span class="description"><?php esc_html_e( 'Google\'s free dashboard showing how Gmail rates your domain: spam complaints, reputation and authentication. Add your sending domain there once.', 'beacon-campaign-sender' ); ?></span>
+		</p>
+	</div>
+
 	<!-- Recent Campaigns Table -->
 	<div class="bcsend-dashboard-card bcsend-card-recent-campaigns">
 		<h2><?php esc_html_e( 'Recent Campaigns', 'beacon-campaign-sender' ); ?></h2>

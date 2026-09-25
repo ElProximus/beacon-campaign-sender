@@ -33,6 +33,28 @@ class Bcsend_Ajax_Campaigns {
 		add_action( 'wp_ajax_bcsend_revert_to_draft', array( $this, 'ajax_revert_to_draft' ) );
 		add_action( 'wp_ajax_bcsend_send_now', array( $this, 'ajax_send_now' ) );
 		add_action( 'wp_ajax_bcsend_get_campaign', array( $this, 'ajax_get_campaign' ) );
+		add_action( 'wp_ajax_bcsend_presend_check', array( $this, 'ajax_presend_check' ) );
+	}
+
+	/**
+	 * AJAX: Pre-send check of the composer's email HTML.
+	 *
+	 * Returns blocking errors (e.g. no mailing address) and warnings (dead
+	 * links, extra unsubscribe lines, unknown placeholders) for display next
+	 * to the Approve button. Read-only.
+	 *
+	 * @return void
+	 */
+	public function ajax_presend_check() {
+		check_ajax_referer( 'bcsend_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'edit_bcsend_campaigns' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'beacon-campaign-sender' ) ) );
+		}
+
+		$html = isset( $_POST['html_content'] ) ? bcsend_kses_email( wp_unslash( $_POST['html_content'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- bcsend_kses_email() sanitizes email HTML.
+
+		wp_send_json_success( Bcsend_Compliance::check_campaign_html( $html ) );
 	}
 
 	/**
@@ -638,6 +660,8 @@ class Bcsend_Ajax_Campaigns {
 	 * @return void
 	 */
 	public function ajax_send_now() {
+		global $wpdb;
+
 		check_ajax_referer( 'bcsend_nonce', 'nonce' );
 
 		if ( ! current_user_can( 'operate_bcsend_campaigns' ) ) {
@@ -648,6 +672,13 @@ class Bcsend_Ajax_Campaigns {
 
 		if ( empty( $id ) ) {
 			wp_send_json_error( array( 'message' => __( 'Campaign ID is required.', 'beacon-campaign-sender' ) ) );
+		}
+
+		$email_enabled = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT send_email FROM {$wpdb->prefix}bcsend_campaigns WHERE id = %d", $id )
+		);
+		if ( $email_enabled && ! Bcsend_Compliance::has_mailing_address() ) {
+			wp_send_json_error( array( 'message' => Bcsend_Compliance::missing_address_error()->get_error_message() ) );
 		}
 
 		$result = Bcsend_Campaign_Sender::send( $id );

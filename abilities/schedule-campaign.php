@@ -128,6 +128,10 @@ function bcsend_ability_schedule_campaign( $input = array() ) {
 		);
 	}
 
+	if ( ! empty( $campaign->send_email ) && ! Bcsend_Compliance::has_mailing_address() ) {
+		return Bcsend_Compliance::missing_address_error();
+	}
+
 	if ( ! empty( $campaign->send_social ) ) {
 		$social_validation = Bcsend_Social_Workflow::validate_campaign_rows( $campaign, true );
 		if ( ! empty( $social_validation['errors'] ) ) {

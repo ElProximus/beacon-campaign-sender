@@ -25,6 +25,73 @@
             this.bindSmtpToggle();
             this.bindSecretReplacements();
             this.bindDefaultAccountLimit();
+            this.bindAuthCheck();
+        },
+
+        /**
+         * SPF / DKIM / DMARC status on the Sending tab. Loaded on demand
+         * (DNS lookups can take a moment) and re-checked on request.
+         */
+        bindAuthCheck: function() {
+            var self = this;
+            var $box = $('#bcsend-auth-check');
+            if (!$box.length) {
+                return;
+            }
+
+            var load = function(force) {
+                var $status = $('#bcsend-auth-recheck-status');
+                $status.removeClass('is-error is-success').text(force ? 'Checking...' : '');
+                Bcsend.ajax('bcsend_email_auth_check', { force: force ? 1 : 0 }, function(response) {
+                    if (!response.success) {
+                        $status.addClass('is-error').text((response.data && response.data.message) || 'Check failed.');
+                        return;
+                    }
+                    $box.attr('data-loaded', '1').html(self.renderAuthChecks(response.data.checks || []));
+                    $status.text(force ? 'Checked just now.' : '');
+                });
+            };
+
+            // Only look up DNS when the Sending tab is actually shown.
+            if ($box.is(':visible')) {
+                load(false);
+            } else {
+                $(document).on('click', '.nav-tab', function() {
+                    if ('0' === $box.attr('data-loaded') && /tab=sending/.test($(this).attr('href') || '')) {
+                        load(false);
+                    }
+                });
+            }
+
+            $('#bcsend-auth-recheck').on('click', function() {
+                load(true);
+            });
+        },
+
+        renderAuthChecks: function(checks) {
+            var labels = { spf: 'SPF', dkim: 'DKIM', dmarc: 'DMARC' };
+            var badges = { ok: ['success', 'OK'], warning: ['warning', 'Check'], missing: ['error', 'Missing'], unknown: ['inactive', 'Unknown'] };
+            var html = '';
+
+            $.each(checks, function(i, check) {
+                var r = check.result || {};
+                html += '<div class="bcsend-auth-domain">';
+                html += '<p><strong>' + Bcsend.escapeHtml(check.label) + ':</strong> ' + Bcsend.escapeHtml(check.email || '') +
+                    (r.domain ? ' <span class="description">(' + Bcsend.escapeHtml(r.domain) + ')</span>' : '') + '</p>';
+                html += '<table class="widefat striped bcsend-auth-table"><tbody>';
+                $.each(['spf', 'dkim', 'dmarc'], function(j, key) {
+                    var item = r[key] || {};
+                    var badge = badges[item.status] || badges.unknown;
+                    html += '<tr><th>' + labels[key] + '</th>' +
+                        '<td><span class="bcsend-status-badge bcsend-status-' + badge[0] + '">' + badge[1] + '</span></td>' +
+                        '<td>' + Bcsend.escapeHtml(item.message || '') +
+                        (item.found ? '<br><code class="bcsend-auth-found">' + Bcsend.escapeHtml(item.found) + '</code>' : '') +
+                        '</td></tr>';
+                });
+                html += '</tbody></table></div>';
+            });
+
+            return html || '<p class="description">Enter a From email address first.</p>';
         },
 
         // The composer supports one default account per platform, so marking

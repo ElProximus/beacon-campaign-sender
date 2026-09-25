@@ -1032,6 +1032,7 @@
                 // paused (dimmed, non-interactive) with an explanatory card.
                 $('#bcsend-email-panel').toggleClass('is-email-off', !enabled);
                 $('#bcsend-send-test-email, #bcsend-save-as-template').toggle(enabled);
+                self.schedulePresendCheck();
             }).trigger('change');
 
             $('#bcsend-email-off-restore').on('click', function() {
@@ -1291,6 +1292,54 @@
                 // The load handler bound in bindFieldEvents() sizes the frame.
                 $iframe[0].srcdoc = html;
             }
+            this.schedulePresendCheck();
+        },
+
+        /* ============================================================
+           Pre-send check (shown above the Approve button)
+           ============================================================ */
+
+        schedulePresendCheck: function() {
+            var self = this;
+            clearTimeout(this.presendTimer);
+            this.presendTimer = setTimeout(function() {
+                self.runPresendCheck();
+            }, 600);
+        },
+
+        runPresendCheck: function(done) {
+            var self = this;
+            var html = $('#bcsend-html-editor').val() || '';
+            var sendEmail = $('#bcsend-send-email').is(':checked');
+
+            if (!sendEmail || !$.trim(html)) {
+                self.renderPresendNotes({ errors: [], warnings: [] });
+                if (done) { done({ errors: [], warnings: [] }); }
+                return;
+            }
+
+            Bcsend.ajax('bcsend_presend_check', { html_content: html }, function(response) {
+                var result = (response && response.success && response.data) ? response.data : { errors: [], warnings: [] };
+                self.renderPresendNotes(result);
+                if (done) { done(result); }
+            });
+        },
+
+        renderPresendNotes: function(result) {
+            var $box = $('#bcsend-presend-notes');
+            if (!$box.length) { return; }
+            var items = [];
+            $.each(result.errors || [], function(i, msg) {
+                items.push('<li class="is-error">' + Bcsend.escapeHtml(msg) + '</li>');
+            });
+            $.each(result.warnings || [], function(i, msg) {
+                items.push('<li class="is-warning">' + Bcsend.escapeHtml(msg) + '</li>');
+            });
+            if (!items.length) {
+                $box.empty().prop('hidden', true);
+                return;
+            }
+            $box.html('<ul>' + items.join('') + '</ul>').prop('hidden', false);
         },
 
         // The controls column pins to the top only when the whole column fits
@@ -1406,6 +1455,7 @@
             $('#bcsend-html-editor').on('input', function() {
                 self.htmlSynced = false;
                 self.updateSyncIndicator();
+                self.schedulePresendCheck();
             });
         },
 
@@ -2293,20 +2343,33 @@
 
                 var data = self.collectData();
                 Bcsend.loading($btn, true);
-                self.setSaveStatus('Scheduling...');
+                self.setSaveStatus('Checking...');
 
-                Bcsend.ajax('bcsend_approve_schedule', data, function(response) {
-                    Bcsend.loading($btn, false);
-
-                    if (response.success) {
-                        self.setSaveStatus(response.data.message || 'Campaign approved and scheduled.', 'success');
-                        setTimeout(function() {
-                            window.location.href = bcsendAdmin.queueUrl || (window.location.origin + window.location.pathname + '?page=bcsend-queue');
-                        }, 1000);
-                    } else {
-                        self.setSaveStatus((response.data && response.data.message) || 'Failed to approve campaign.', 'error');
+                self.runPresendCheck(function(check) {
+                    if (check.errors && check.errors.length) {
+                        Bcsend.loading($btn, false);
+                        self.setSaveStatus(check.errors[0], 'error');
+                        return;
                     }
+                    self.setSaveStatus('Scheduling...');
+                    self.submitApproveSchedule($btn, data);
                 });
+            });
+        },
+
+        submitApproveSchedule: function($btn, data) {
+            var self = this;
+            Bcsend.ajax('bcsend_approve_schedule', data, function(response) {
+                Bcsend.loading($btn, false);
+
+                if (response.success) {
+                    self.setSaveStatus(response.data.message || 'Campaign approved and scheduled.', 'success');
+                    setTimeout(function() {
+                        window.location.href = bcsendAdmin.queueUrl || (window.location.origin + window.location.pathname + '?page=bcsend-queue');
+                    }, 1000);
+                } else {
+                    self.setSaveStatus((response.data && response.data.message) || 'Failed to approve campaign.', 'error');
+                }
             });
         },
 

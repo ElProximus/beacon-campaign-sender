@@ -426,7 +426,13 @@ class Bcsend_Admin {
 			)
 		);
 
-		// Page-specific assets.
+		// Page-specific assets. Versioned by file time so edits are never
+		// hidden behind a browser cache.
+		$asset_ver = static function ( $relative ) use ( $version ) {
+			$path = plugin_dir_path( __DIR__ ) . $relative;
+			return file_exists( $path ) ? (string) filemtime( $path ) : $version;
+		};
+
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
 
 		switch ( $page ) {
@@ -469,7 +475,7 @@ class Bcsend_Admin {
 					'bcsend-analytics',
 					$plugin_url . 'assets/js/bcsend-analytics.js',
 					array( 'bcsend-admin', 'jquery', 'chart-js' ),
-					$version,
+					$asset_ver( 'assets/js/bcsend-analytics.js' ),
 					true
 				);
 				break;
@@ -479,7 +485,7 @@ class Bcsend_Admin {
 					'bcsend-queue',
 					$plugin_url . 'assets/js/bcsend-queue.js',
 					array( 'bcsend-admin', 'jquery' ),
-					$version,
+					$asset_ver( 'assets/js/bcsend-queue.js' ),
 					true
 				);
 				break;
@@ -489,7 +495,7 @@ class Bcsend_Admin {
 					'bcsend-push',
 					$plugin_url . 'assets/js/bcsend-push.js',
 					array( 'bcsend-admin', 'jquery' ),
-					$version,
+					$asset_ver( 'assets/js/bcsend-push.js' ),
 					true
 				);
 				break;
@@ -499,7 +505,7 @@ class Bcsend_Admin {
 					'bcsend-audiences',
 					$plugin_url . 'assets/js/bcsend-audiences.js',
 					array( 'bcsend-admin', 'jquery' ),
-					$version,
+					$asset_ver( 'assets/js/bcsend-audiences.js' ),
 					true
 				);
 				break;
@@ -509,7 +515,7 @@ class Bcsend_Admin {
 					'bcsend-templates',
 					$plugin_url . 'assets/js/bcsend-templates.js',
 					array( 'bcsend-admin', 'jquery' ),
-					$version,
+					$asset_ver( 'assets/js/bcsend-templates.js' ),
 					true
 				);
 				break;
@@ -519,7 +525,7 @@ class Bcsend_Admin {
 					'bcsend-logs',
 					$plugin_url . 'assets/js/bcsend-logs.js',
 					array( 'bcsend-admin', 'jquery' ),
-					$version,
+					$asset_ver( 'assets/js/bcsend-logs.js' ),
 					true
 				);
 				break;
@@ -529,7 +535,7 @@ class Bcsend_Admin {
 					'bcsend-email-log',
 					$plugin_url . 'assets/js/bcsend-email-log.js',
 					array( 'bcsend-admin', 'jquery' ),
-					$version,
+					$asset_ver( 'assets/js/bcsend-email-log.js' ),
 					true
 				);
 				break;
@@ -539,7 +545,7 @@ class Bcsend_Admin {
 					'bcsend-tests',
 					$plugin_url . 'assets/js/bcsend-tests.js',
 					array( 'bcsend-admin', 'jquery' ),
-					$version,
+					$asset_ver( 'assets/js/bcsend-tests.js' ),
 					true
 				);
 				break;
@@ -549,7 +555,7 @@ class Bcsend_Admin {
 					'bcsend-settings',
 					$plugin_url . 'assets/js/bcsend-settings.js',
 					array( 'bcsend-admin', 'jquery' ),
-					$version,
+					$asset_ver( 'assets/js/bcsend-settings.js' ),
 					true
 				);
 				break;

@@ -182,7 +182,11 @@ class Bcsend_Compliance {
 	 * @return string
 	 */
 	public static function apply_footer( $html, $unsubscribe_url ) {
-		$html          = (string) $html;
+		$html = (string) preg_replace( '/\{\{\s*mailing_address\s*\}\}/i', self::ADDRESS_TAG, (string) $html );
+		// Accept the unsubscribe tag written with or without spaces.
+		if ( preg_match( '/^\{\{\s*(\w+)\s*\}\}$/', (string) $unsubscribe_url, $tag ) ) {
+			$html = (string) preg_replace( '/\{\{\s*' . preg_quote( $tag[1], '/' ) . '\s*\}\}/i', $unsubscribe_url, $html );
+		}
 		$has_address   = false !== strpos( $html, self::ADDRESS_TAG ) || self::html_contains_address( $html );
 		$html          = str_replace( self::ADDRESS_TAG, self::address_html(), $html );
 		$needs_unsub   = false === strpos( $html, $unsubscribe_url );

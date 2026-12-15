@@ -30,7 +30,7 @@ class Bcsend_Model_Catalog {
 	/**
 	 * The full model catalog.
 	 *
-	 * Group values: recommended | premium | economical | legacy.
+	 * Group values: recommended | premium | economical | more | legacy.
 	 * Thinking values: none (pre-Claude-5 request shape) | adaptive | always.
 	 *
 	 * @return array
@@ -38,8 +38,43 @@ class Bcsend_Model_Catalog {
 	public static function models() {
 		return array(
 			// -------------------------------------------------- Anthropic --
-			'claude-sonnet-5'           => array(
-				'label'      => __( 'Claude Sonnet 5 (Fast & Economical)', 'beacon-campaign-sender' ),
+			'claude-opus-5-5'           => array(
+				'label'      => __( 'Claude Opus 5.5 (Recommended)', 'beacon-campaign-sender' ),
+				'provider'   => 'anthropic',
+				'group'      => 'recommended',
+				'thinking'   => 'adaptive',
+				'effort'     => array(
+					'campaign' => 'medium',
+					'html'     => 'medium',
+					'push'     => 'low',
+					'social'   => 'low',
+				),
+				'max_tokens' => array(
+					'default' => 16000,
+					'push'    => 8192,
+					'social'  => 8192,
+				),
+			),
+			'claude-fable-5-2'          => array(
+				'label'       => __( 'Claude Fable 5.2 (Premium — higher pricing, slower)', 'beacon-campaign-sender' ),
+				'provider'    => 'anthropic',
+				'group'       => 'premium',
+				'thinking'    => 'adaptive',
+				'effort'      => array(
+					'campaign' => 'high',
+					'html'     => 'high',
+					'push'     => 'medium',
+					'social'   => 'medium',
+				),
+				'max_tokens'  => array(
+					'default' => 16000,
+					'push'    => 8192,
+					'social'  => 8192,
+				),
+				'fallback_to' => 'claude-opus-5-5',
+			),
+			'claude-sonnet-5-5'         => array(
+				'label'      => __( 'Claude Sonnet 5.5 (Economical)', 'beacon-campaign-sender' ),
 				'provider'   => 'anthropic',
 				'group'      => 'economical',
 				'thinking'   => 'adaptive',
@@ -55,10 +90,44 @@ class Bcsend_Model_Catalog {
 					'social'  => 8192,
 				),
 			),
-			'claude-opus-5'             => array(
-				'label'      => __( 'Claude Opus 5 (Recommended)', 'beacon-campaign-sender' ),
+			'claude-haiku-5-5'          => array(
+				'label'      => __( 'Claude Haiku 5.5 (Lowest cost)', 'beacon-campaign-sender' ),
 				'provider'   => 'anthropic',
-				'group'      => 'recommended',
+				'group'      => 'more',
+				'thinking'   => 'adaptive',
+				'effort'     => array(
+					'campaign' => 'medium',
+					'html'     => 'medium',
+					'push'     => 'low',
+					'social'   => 'low',
+				),
+				'max_tokens' => array(
+					'default' => 16000,
+					'push'    => 8192,
+					'social'  => 8192,
+				),
+			),
+			'claude-sonnet-5'           => array(
+				'label'      => __( 'Claude Sonnet 5 (Previous generation)', 'beacon-campaign-sender' ),
+				'provider'   => 'anthropic',
+				'group'      => 'legacy',
+				'thinking'   => 'adaptive',
+				'effort'     => array(
+					'campaign' => 'medium',
+					'html'     => 'medium',
+					'push'     => 'low',
+					'social'   => 'low',
+				),
+				'max_tokens' => array(
+					'default' => 16000,
+					'push'    => 8192,
+					'social'  => 8192,
+				),
+			),
+			'claude-opus-5'             => array(
+				'label'      => __( 'Claude Opus 5 (Previous generation)', 'beacon-campaign-sender' ),
+				'provider'   => 'anthropic',
+				'group'      => 'legacy',
 				'thinking'   => 'adaptive',
 				'effort'     => array(
 					'campaign' => 'medium',
@@ -73,25 +142,7 @@ class Bcsend_Model_Catalog {
 				),
 			),
 			'claude-fable-5-1'          => array(
-				'label'       => __( 'Claude Fable 5.1 (Maximum Capability — premium pricing, slower)', 'beacon-campaign-sender' ),
-				'provider'    => 'anthropic',
-				'group'       => 'premium',
-				'thinking'    => 'always',
-				'effort'      => array(
-					'campaign' => 'high',
-					'html'     => 'high',
-					'push'     => 'medium',
-					'social'   => 'medium',
-				),
-				'max_tokens'  => array(
-					'default' => 16000,
-					'push'    => 8192,
-					'social'  => 8192,
-				),
-				'fallback_to' => 'claude-opus-5',
-			),
-			'claude-fable-5'            => array(
-				'label'       => __( 'Claude Fable 5 (Legacy — premium pricing, slower)', 'beacon-campaign-sender' ),
+				'label'       => __( 'Claude Fable 5.1 (Previous generation)', 'beacon-campaign-sender' ),
 				'provider'    => 'anthropic',
 				'group'       => 'legacy',
 				'thinking'    => 'always',
@@ -106,44 +157,130 @@ class Bcsend_Model_Catalog {
 					'push'    => 8192,
 					'social'  => 8192,
 				),
-				'fallback_to' => 'claude-opus-5',
+				'fallback_to' => 'claude-opus-5-5',
+			),
+			'claude-fable-5'            => array(
+				'label'       => __( 'Claude Fable 5 (Previous generation)', 'beacon-campaign-sender' ),
+				'provider'    => 'anthropic',
+				'group'       => 'legacy',
+				'thinking'    => 'always',
+				'effort'      => array(
+					'campaign' => 'high',
+					'html'     => 'high',
+					'push'     => 'medium',
+					'social'   => 'medium',
+				),
+				'max_tokens'  => array(
+					'default' => 16000,
+					'push'    => 8192,
+					'social'  => 8192,
+				),
+				'fallback_to' => 'claude-opus-5-5',
 			),
 			'claude-sonnet-4-6'         => array(
-				'label'    => __( 'Claude Sonnet 4.6 (Legacy)', 'beacon-campaign-sender' ),
+				'label'    => __( 'Claude Sonnet 4.6 (Previous generation)', 'beacon-campaign-sender' ),
 				'provider' => 'anthropic',
 				'group'    => 'legacy',
 				'thinking' => 'none',
 			),
 			'claude-opus-4-8'           => array(
-				'label'    => __( 'Claude Opus 4.8 (Legacy)', 'beacon-campaign-sender' ),
+				'label'    => __( 'Claude Opus 4.8 (Previous generation)', 'beacon-campaign-sender' ),
 				'provider' => 'anthropic',
 				'group'    => 'legacy',
 				'thinking' => 'none',
 			),
 			'claude-opus-4-7'           => array(
-				'label'    => __( 'Claude Opus 4.7 (Legacy)', 'beacon-campaign-sender' ),
+				'label'    => __( 'Claude Opus 4.7 (Previous generation)', 'beacon-campaign-sender' ),
 				'provider' => 'anthropic',
 				'group'    => 'legacy',
 				'thinking' => 'none',
 			),
 			'claude-opus-4-6'           => array(
-				'label'    => __( 'Claude Opus 4.6 (Legacy)', 'beacon-campaign-sender' ),
+				'label'    => __( 'Claude Opus 4.6 (Previous generation)', 'beacon-campaign-sender' ),
 				'provider' => 'anthropic',
 				'group'    => 'legacy',
 				'thinking' => 'none',
 			),
 			'claude-haiku-4-5-20251001' => array(
-				'label'    => __( 'Claude Haiku 4.5 (Legacy — fastest)', 'beacon-campaign-sender' ),
+				'label'    => __( 'Claude Haiku 4.5 (Previous generation)', 'beacon-campaign-sender' ),
 				'provider' => 'anthropic',
 				'group'    => 'legacy',
 				'thinking' => 'none',
 			),
 
 			// ---------------------------------------------------- OpenAI --
-			'gpt-5.6-terra'             => array(
-				'label'      => __( 'GPT-5.6 Terra (Recommended)', 'beacon-campaign-sender' ),
+			'gpt-6.2-sol'               => array(
+				'label'      => __( 'GPT-6.2 Sol (Recommended)', 'beacon-campaign-sender' ),
 				'provider'   => 'openai',
 				'group'      => 'recommended',
+				'background' => true,
+				'effort'     => array(
+					'campaign' => 'medium',
+					'html'     => 'medium',
+					'push'     => 'low',
+					'social'   => 'low',
+				),
+				'max_tokens' => array(
+					'default' => 16000,
+					'push'    => 8192,
+					'social'  => 8192,
+				),
+			),
+			'gpt-6.3-astra'             => array(
+				'label'      => __( 'GPT-6.3 Astra (Premium — higher pricing, slower)', 'beacon-campaign-sender' ),
+				'provider'   => 'openai',
+				'group'      => 'premium',
+				'background' => true,
+				'effort'     => array(
+					'campaign' => 'medium',
+					'html'     => 'medium',
+					'push'     => 'low',
+					'social'   => 'low',
+				),
+				'max_tokens' => array(
+					'default' => 25000,
+					'push'    => 8192,
+					'social'  => 8192,
+				),
+			),
+			'gpt-6-luna'                => array(
+				'label'      => __( 'GPT-6 Luna (Economical)', 'beacon-campaign-sender' ),
+				'provider'   => 'openai',
+				'group'      => 'economical',
+				'background' => true,
+				'effort'     => array(
+					'campaign' => 'medium',
+					'html'     => 'medium',
+					'push'     => 'low',
+					'social'   => 'low',
+				),
+				'max_tokens' => array(
+					'default' => 16000,
+					'push'    => 8192,
+					'social'  => 8192,
+				),
+			),
+			'gpt-6.1-terra'             => array(
+				'label'      => __( 'GPT-6.1 Terra (Fast)', 'beacon-campaign-sender' ),
+				'provider'   => 'openai',
+				'group'      => 'more',
+				'background' => true,
+				'effort'     => array(
+					'campaign' => 'medium',
+					'html'     => 'medium',
+					'push'     => 'low',
+					'social'   => 'low',
+				),
+				'max_tokens' => array(
+					'default' => 16000,
+					'push'    => 8192,
+					'social'  => 8192,
+				),
+			),
+			'gpt-5.6-terra'             => array(
+				'label'      => __( 'GPT-5.6 Terra (Previous generation)', 'beacon-campaign-sender' ),
+				'provider'   => 'openai',
+				'group'      => 'legacy',
 				'background' => true,
 				'max_tokens' => array(
 					'default' => 16000,
@@ -152,9 +289,9 @@ class Bcsend_Model_Catalog {
 				),
 			),
 			'gpt-6-astra'               => array(
-				'label'      => __( 'GPT-6 Astra (Maximum Capability — premium pricing, slower)', 'beacon-campaign-sender' ),
+				'label'      => __( 'GPT-6 Astra (Previous generation)', 'beacon-campaign-sender' ),
 				'provider'   => 'openai',
-				'group'      => 'premium',
+				'group'      => 'legacy',
 				'background' => true,
 				// OpenAI recommends at least 25,000 output tokens for Astra;
 				// reasoning draws from the same allowance. Short tasks run at
@@ -172,9 +309,9 @@ class Bcsend_Model_Catalog {
 				),
 			),
 			'gpt-5.6-sol'               => array(
-				'label'      => __( 'GPT-5.6 Sol (Higher Quality)', 'beacon-campaign-sender' ),
+				'label'      => __( 'GPT-5.6 Sol (Previous generation)', 'beacon-campaign-sender' ),
 				'provider'   => 'openai',
-				'group'      => 'premium',
+				'group'      => 'legacy',
 				'background' => true,
 				'max_tokens' => array(
 					'default' => 16000,
@@ -183,9 +320,9 @@ class Bcsend_Model_Catalog {
 				),
 			),
 			'gpt-5.6-luna'              => array(
-				'label'      => __( 'GPT-5.6 Luna (Fastest & Cheapest)', 'beacon-campaign-sender' ),
+				'label'      => __( 'GPT-5.6 Luna (Previous generation)', 'beacon-campaign-sender' ),
 				'provider'   => 'openai',
-				'group'      => 'economical',
+				'group'      => 'legacy',
 				'background' => true,
 				'max_tokens' => array(
 					'default' => 16000,
@@ -263,7 +400,7 @@ class Bcsend_Model_Catalog {
 	 * @return string
 	 */
 	public static function default_model( $provider ) {
-		return 'openai' === $provider ? 'gpt-5.6-terra' : 'claude-opus-5';
+		return 'openai' === $provider ? 'gpt-6.2-sol' : 'claude-opus-5-5';
 	}
 
 	/**
@@ -342,6 +479,7 @@ class Bcsend_Model_Catalog {
 			'recommended' => array(),
 			'premium'     => array(),
 			'economical'  => array(),
+			'more'        => array(),
 			'legacy'      => array(),
 		);
 
@@ -367,7 +505,8 @@ class Bcsend_Model_Catalog {
 			'recommended' => __( 'Recommended', 'beacon-campaign-sender' ),
 			'premium'     => __( 'Higher quality (higher cost)', 'beacon-campaign-sender' ),
 			'economical'  => __( 'Fast & economical', 'beacon-campaign-sender' ),
-			'legacy'      => __( 'Legacy', 'beacon-campaign-sender' ),
+			'more'        => __( 'More models', 'beacon-campaign-sender' ),
+			'legacy'      => __( 'Previous generation', 'beacon-campaign-sender' ),
 		);
 
 		return isset( $labels[ $group ] ) ? $labels[ $group ] : $group;

@@ -95,38 +95,45 @@ class Bcsend_Compliance {
 	/**
 	 * Whether the HTML already shows the address (typed into the template).
 	 *
-	 * Compares the first address line against the visible text, ignoring
-	 * case and whitespace differences.
+	 * Every non-empty line of the configured address must appear in the
+	 * visible text, ignoring case, punctuation and whitespace differences.
+	 * A business name alone is not enough: when any line is missing, the
+	 * full address footer is added. Showing it twice is harmless; leaving
+	 * it out is not.
 	 *
 	 * @param string $html Email HTML.
 	 * @return bool
 	 */
 	public static function html_contains_address( $html ) {
-		$address = self::get_mailing_address();
-		if ( '' === $address ) {
+		$lines = preg_split( '/\r\n|\r|\n/', self::get_mailing_address() );
+		$lines = array_filter( array_map( array( __CLASS__, 'normalize_text' ), (array) $lines ), 'strlen' );
+		if ( empty( $lines ) ) {
 			return false;
 		}
 
-		$first_line = strtok( $address, "\r\n" );
-		$needle     = self::normalize_text( (string) $first_line );
-		if ( strlen( $needle ) < 4 ) {
-			return false;
+		// A space before every tag keeps "Name<br>123 Main St" as two words.
+		$text = ' ' . self::normalize_text( wp_strip_all_tags( str_replace( '<', ' <', (string) $html ) ) ) . ' ';
+		foreach ( $lines as $line ) {
+			if ( false === strpos( $text, ' ' . $line . ' ' ) ) {
+				return false;
+			}
 		}
 
-		return false !== strpos( self::normalize_text( wp_strip_all_tags( $html ) ), $needle );
+		return true;
 	}
 
 	/**
-	 * Lower-case text with collapsed whitespace, for loose comparisons.
+	 * Lower-case text reduced to letters and digits separated by single
+	 * spaces, for loose comparisons.
 	 *
 	 * @param string $text Text.
 	 * @return string
 	 */
 	private static function normalize_text( $text ) {
-		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
-		$text = preg_replace( '/\s+/u', ' ', $text );
+		$text = html_entity_decode( (string) $text, ENT_QUOTES, 'UTF-8' );
+		$text = preg_replace( '/[^\p{L}\p{N}]+/u', ' ', $text );
 
-		return strtolower( trim( (string) $text ) );
+		return function_exists( 'mb_strtolower' ) ? mb_strtolower( trim( (string) $text ), 'UTF-8' ) : strtolower( trim( (string) $text ) );
 	}
 
 	/**

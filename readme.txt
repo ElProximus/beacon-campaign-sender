@@ -4,7 +4,7 @@ Tags: email, newsletter, push notifications, ai, marketing
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,7 +22,7 @@ Beacon Campaign Sender brings campaign management that usually takes three or fo
 - **Audience management & segmentation** — organize contacts, sync Brevo lists, and target the right people.
 - **Mobile push notifications** — deliver to devices through Firebase Cloud Messaging.
 - **Social publishing with Zernio** — post to 12+ platforms from the same composer.
-- **AI-assisted drafting** — generate and refine campaign content with the latest Claude (Opus 5, Sonnet 5, Fable 5) and OpenAI (GPT-5.6) models, running as reliable background jobs.
+- **AI-assisted drafting** — generate and refine campaign content with Claude (Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5) and OpenAI (GPT-6.2 Sol, GPT-6.3 Astra, GPT-6 Luna) models, running as reliable background jobs.
 - **Brand voice control** — keep every AI draft sounding like you.
 - **Newsletter signup forms** — drop a form on any page with a shortcode, or build your own with custom HTML.
 - **WordPress email routing (optional)** — route all of your site's `wp_mail()` traffic through Brevo, replacing a separate SMTP plugin.
@@ -197,6 +197,21 @@ Beacon Campaign Sender bundles the Firebase JavaScript SDK (compat builds) for w
 - License: Apache License 2.0 (Copyright Google LLC); a complete copy is bundled at `assets/js/vendor/firebase/LICENSE`
 
 == Changelog ==
+
+= 1.1.3 =
+* New: Claude Opus 5.5 (new recommended default), Fable 5.2 (premium), Sonnet 5.5 (economical) and Haiku 5.5 (lowest cost)
+* New: OpenAI GPT-6.2 Sol (new recommended default), GPT-6.3 Astra (premium), GPT-6 Luna (economical) and GPT-6.1 Terra, all with background-mode generation
+* Your saved model choice is never changed. Fresh installs start on the new defaults, which cost less than the old ones. Older models stay selectable under "Previous generation"
+* The Fable refusal fallback now retries on Claude Opus 5.5
+* Security: AI background-job requests never follow redirects, so the job token cannot be forwarded to another host, and they verify the site's TLS certificate wherever it can be verified. Sites with self-signed certificates keep the WordPress default, and the scheduled backstop still runs any job a failed request misses. Filter: `bcsend_loopback_sslverify`
+* New: Settings > Sending has a mailing address field and an SPF / DKIM / DMARC check of your From domain with plain-English fixes. The address is required before campaigns can be sent and is printed in the footer, or wherever {{mailing_address}} appears. The footer is only skipped when the email already shows every line of the address, so mentioning your business name alone never drops it
+* New: pre-send checks above the Approve button: a missing mailing address blocks sending, and dead links, duplicate unsubscribe lines or raw placeholders show a warning
+* New: Brevo campaigns translate Beacon merge tags (e.g. {{first_name|there}}) to Brevo syntax; test emails show the real footer and personalized merge tags; the dashboard has a Sending Health card
+* New: log retention can be set per data type, and Email Log privacy mode is two buttons
+* Fix: sign-up records could stay "pending" and the retry job could push already-confirmed sign-ups to Brevo again
+* Fix: Brevo message IDs were never stored in the Email Log
+* Fix: a footer that already contained {{unsubscribe}} or {{ mailing_address }} (with or without spaces) got a second copy
+* Fix: site mail dropped recipients written as <a@example.com> with no display name
 
 = 1.1.2 =
 * Fix: after the site's WordPress security keys (AUTH_KEY) changed or the site moved host, saved API keys could no longer be read - and the Settings page then silently discarded any new key you typed, because it hid the "Replace saved key" checkbox while still keeping the unreadable old value. A key that can no longer be read is now treated as missing, so entering it again just works

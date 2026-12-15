@@ -923,7 +923,7 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 								</optgroup>
 							<?php endforeach; ?>
 						</select>
-						<p class="description"><?php esc_html_e( 'Claude Fable 5 is Anthropic\'s most capable model at roughly double the price of Opus 5, with longer generation times. Choose it only for unusually complex campaign work.', 'beacon-campaign-sender' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Claude Fable 5.2 costs about twice as much as Opus 5.5 and takes longer to generate. Choose it only for unusually complex campaign work.', 'beacon-campaign-sender' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -934,9 +934,9 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 									name="<?php echo esc_attr( Bcsend_Settings::OPTION_NAME ); ?>[fable_fallback_enabled]"
 									value="1"
 									<?php checked( ! empty( $settings['fable_fallback_enabled'] ), true ); ?> />
-							<?php esc_html_e( 'If Claude Fable 5 declines a request, automatically retry it once with Claude Opus 5', 'beacon-campaign-sender' ); ?>
+							<?php esc_html_e( 'If a Claude Fable model declines a request, automatically retry it once with Claude Opus 5.5', 'beacon-campaign-sender' ); ?>
 						</label>
-						<p class="description"><?php esc_html_e( 'Fable 5 has stricter safety systems that can occasionally decline ordinary marketing content. With this enabled (recommended), such requests are completed by Opus 5 instead, and the result is labeled with the model that produced it. Only refusals trigger the fallback — never errors or timeouts.', 'beacon-campaign-sender' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Fable models have stricter safety systems that can occasionally decline ordinary marketing content. With this enabled (recommended), such requests are completed by Opus 5.5 instead, and the result is labeled with the model that produced it. Only refusals trigger the fallback — never errors or timeouts.', 'beacon-campaign-sender' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -988,7 +988,7 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 								</optgroup>
 							<?php endforeach; ?>
 						</select>
-						<p class="description"><?php esc_html_e( 'GPT-5.6 and GPT-6 models run generation on OpenAI\'s servers in the background, which is more reliable on shared hosting.', 'beacon-campaign-sender' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Current GPT models run generation on OpenAI\'s servers in the background, which is more reliable on shared hosting.', 'beacon-campaign-sender' ); ?></p>
 					</td>
 				</tr>
 			</table>

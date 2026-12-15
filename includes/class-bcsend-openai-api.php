@@ -57,7 +57,7 @@ class Bcsend_OpenAI_API {
 	}
 
 	private function request( $input, $instructions = '', $max_tokens = self::MAX_OUTPUT_TOKENS ) {
-		// Models with catalog budgets (GPT-5.6 and GPT-6) use the per-task
+		// Models with catalog budgets use the per-task
 		// output budget - reasoning tokens draw from max_output_tokens, so
 		// the small legacy caps (512 push / 1024 social) would truncate them.
 		// Legacy models keep the caller-provided cap unchanged.
@@ -72,7 +72,7 @@ class Bcsend_OpenAI_API {
 			'max_output_tokens' => $max_tokens,
 		);
 
-		// Models with a catalog effort map (GPT-6 Astra) get an explicit
+		// Models with a catalog effort map get an explicit
 		// reasoning effort so behaviour does not depend on OpenAI's default.
 		$reasoning_effort = Bcsend_Model_Catalog::effort( $this->model, Bcsend_AI_Service::get_task_context() );
 		if ( in_array( $reasoning_effort, array( 'low', 'medium', 'high', 'xhigh', 'max' ), true ) ) {

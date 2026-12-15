@@ -54,6 +54,7 @@ function bcsend_uninstall_current_site() {
 	// ---------------------------------------------------------------------
 	delete_option( 'bcsend_settings' );
 	delete_option( 'bcsend_db_version' );
+	delete_option( 'bcsend_loopback_tls' );
 	delete_option( 'bcsend_zernio_accounts' );
 	delete_option( 'bcsend_zernio_profiles' );
 	delete_option( 'bcsend_zernio_profile_name' );
@@ -158,6 +159,7 @@ function bcsend_uninstall_current_site() {
 	wp_clear_scheduled_hook( 'bcsend_standalone_push_batch' );
 	wp_unschedule_hook( 'bcsend_run_ai_job' ); // Same: scheduled with the job ID argument.
 	wp_unschedule_hook( 'bcsend_recover_openai_job' ); // Events carry args; the no-arg clear matches nothing.
+	wp_clear_scheduled_hook( 'bcsend_probe_loopback_tls' );
 }
 
 if ( is_multisite() ) {

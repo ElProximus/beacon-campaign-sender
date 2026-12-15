@@ -34,6 +34,14 @@ class Bcsend_Ai_Job_Runner {
 	const RECOVERY_HOOK = 'bcsend_recover_openai_job';
 
 	/**
+	 * Loopback TLS probe: cron hook, remembered result, ping action and reply.
+	 */
+	const TLS_PROBE_HOOK  = 'bcsend_probe_loopback_tls';
+	const TLS_OPTION      = 'bcsend_loopback_tls';
+	const TLS_PING_ACTION = 'bcsend_loopback_ping';
+	const TLS_PING_REPLY  = 'beacon-loopback-ok';
+
+	/**
 	 * Provider HTTP timeout for background workers, in seconds.
 	 *
 	 * No browser is waiting on a background job, so the worker can afford a
@@ -56,6 +64,9 @@ class Bcsend_Ai_Job_Runner {
 		add_action( self::RECOVERY_HOOK, array( $this, 'run_recovery_scheduled' ), 10, 2 );
 		add_action( 'wp_ajax_bcsend_ai_job_run', array( $this, 'handle_kick' ) );
 		add_action( 'wp_ajax_nopriv_bcsend_ai_job_run', array( $this, 'handle_kick' ) );
+		add_action( 'wp_ajax_' . self::TLS_PING_ACTION, array( __CLASS__, 'handle_ping' ) );
+		add_action( 'wp_ajax_nopriv_' . self::TLS_PING_ACTION, array( __CLASS__, 'handle_ping' ) );
+		add_action( self::TLS_PROBE_HOOK, array( __CLASS__, 'probe_loopback_tls' ) );
 	}
 
 	/**
@@ -133,16 +144,104 @@ class Bcsend_Ai_Job_Runner {
 		wp_remote_post(
 			admin_url( 'admin-ajax.php' ),
 			array(
-				'timeout'   => 0.01,
-				'blocking'  => false,
-				'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
-				'body'      => array(
+				'timeout'     => 0.01,
+				'blocking'    => false,
+				// Never follow redirects: the token must not reach another host.
+				'redirection' => 0,
+				'sslverify'   => self::loopback_sslverify(),
+				'body'        => array(
 					'action'       => 'bcsend_ai_job_run',
 					'job_id'       => (int) $job->id,
 					'runner_token' => $job->runner_token,
 				),
 			)
 		);
+	}
+
+	/**
+	 * Whether token-carrying loopbacks verify the site's TLS certificate.
+	 *
+	 * Verification is on once a background probe has shown the certificate
+	 * verifies on this site; otherwise the WordPress core loopback default
+	 * applies (as core uses for its own cron spawn), so self-signed local
+	 * sites keep working. The scheduled-action backstop covers any failed kick.
+	 *
+	 * @since 1.1.3
+	 *
+	 * @return bool
+	 */
+	public static function loopback_sslverify() {
+		$verify = (bool) apply_filters( 'https_local_ssl_verify', false );
+
+		if ( 'https' === wp_parse_url( admin_url( 'admin-ajax.php' ), PHP_URL_SCHEME ) ) {
+			$state = get_option( self::TLS_OPTION );
+			$fresh = is_array( $state ) && isset( $state['checked'] ) && ( time() - (int) $state['checked'] ) < WEEK_IN_SECONDS;
+			// The last good result stands while a recheck is pending, so a
+			// verified site never drops back to unverified loopbacks.
+			if ( is_array( $state ) && ! empty( $state['verified'] ) ) {
+				$verify = true;
+			}
+			if ( ! $fresh && ! wp_next_scheduled( self::TLS_PROBE_HOOK ) ) {
+				wp_schedule_single_event( time() + 5, self::TLS_PROBE_HOOK );
+			}
+		}
+
+		/**
+		 * Filter whether AI-job loopbacks verify the site's TLS certificate.
+		 *
+		 * @since 1.1.3
+		 *
+		 * @param bool $verify Whether to verify.
+		 */
+		return (bool) apply_filters( 'bcsend_loopback_sslverify', $verify );
+	}
+
+	/**
+	 * Background check: does a verified HTTPS loopback reach this site?
+	 * Carries no job token. The result is remembered for a week.
+	 *
+	 * @since 1.1.3
+	 *
+	 * @return bool Whether verification succeeded.
+	 */
+	public static function probe_loopback_tls() {
+		$response = wp_remote_post(
+			admin_url( 'admin-ajax.php' ),
+			array(
+				'timeout'     => 10,
+				'redirection' => 0,
+				'sslverify'   => true,
+				'body'        => array( 'action' => self::TLS_PING_ACTION ),
+			)
+		);
+		$verified = ! is_wp_error( $response )
+			&& 200 === (int) wp_remote_retrieve_response_code( $response )
+			&& self::TLS_PING_REPLY === trim( (string) wp_remote_retrieve_body( $response ) );
+
+		update_option(
+			self::TLS_OPTION,
+			array(
+				'verified' => $verified,
+				'checked'  => time(),
+			),
+			false
+		);
+
+		return $verified;
+	}
+
+	/**
+	 * Answer the TLS probe. Reveals nothing beyond a fixed marker.
+	 *
+	 * @since 1.1.3
+	 *
+	 * @return void
+	 */
+	public static function handle_ping() {
+		nocache_headers();
+		header( 'Content-Type: text/plain; charset=utf-8' );
+		echo esc_html( self::TLS_PING_REPLY );
+		exit;
 	}
 
 	/**

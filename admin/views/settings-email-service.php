@@ -109,7 +109,7 @@ $bcsend_copy_labels  = array(
 		<th scope="row"><?php esc_html_e( 'Connection Test', 'beacon-campaign-sender' ); ?></th>
 		<td>
 			<button type="button" class="button bcsend-test-connection" data-service="ses"><?php esc_html_e( 'Test Connection', 'beacon-campaign-sender' ); ?></button>
-			<span class="bcsend-test-result" id="bcsend-ses-test-result" role="status"></span>
+			<span class="bcsend-test-result" id="bcsend-ses-test-result" style="display:inline-block;" role="status"></span>
 			<p class="description"><?php esc_html_e( 'Save first. This checks the saved keys and sends nothing.', 'beacon-campaign-sender' ); ?></p>
 		</td>
 	</tr>
@@ -138,7 +138,7 @@ $bcsend_copy_labels  = array(
 			</p>
 			<p>
 				<button type="button" class="button bcsend-test-connection" data-service="ses-reports"><?php esc_html_e( 'Test Reports', 'beacon-campaign-sender' ); ?></button>
-				<span class="bcsend-test-result" id="bcsend-ses-reports-test-result" role="status"></span>
+				<span class="bcsend-test-result" id="bcsend-ses-reports-test-result" style="display:inline-block;" role="status"></span>
 			</p>
 		</td>
 	</tr>

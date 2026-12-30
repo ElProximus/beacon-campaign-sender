@@ -136,6 +136,9 @@ function bcsend_ability_send_test_email( $input = array() ) {
 
 	// Show the footer readers will get. A test has no subscriber, so the
 	// unsubscribe link points at the site instead of a real unsubscribe page.
+	// It needs an address of its own: the bare home page is also the start of every
+	// other link to this site, which would look as if the link were there already.
+	$unsubscribe  = add_query_arg( 'beacon-test', 'unsubscribe', home_url( '/' ) );
 	$test_user    = wp_get_current_user();
 	$html_content = Bcsend_Merge_Tags::render(
 		$html_content,
@@ -143,13 +146,13 @@ function bcsend_ability_send_test_email( $input = array() ) {
 			'first_name'      => $test_user->exists() ? $test_user->first_name : '',
 			'last_name'       => $test_user->exists() ? $test_user->last_name : '',
 			'email'           => $to_email,
-			'unsubscribe_url' => home_url( '/' ),
+			'unsubscribe_url' => $unsubscribe,
 		)
 	);
-	$html_content = str_replace( Bcsend_Compliance::BREVO_UNSUBSCRIBE_TAG, home_url( '/' ), $html_content );
+	$html_content = str_replace( Bcsend_Compliance::BREVO_UNSUBSCRIBE_TAG, $unsubscribe, $html_content );
 	$html_content = Bcsend_Compliance::apply_footer(
-		Bcsend_Compliance::fill_legacy_placeholders( $html_content, home_url( '/' ) ),
-		home_url( '/' )
+		Bcsend_Compliance::fill_legacy_placeholders( $html_content, $unsubscribe ),
+		$unsubscribe
 	);
 
 	$settings = Bcsend_Settings::get_settings();

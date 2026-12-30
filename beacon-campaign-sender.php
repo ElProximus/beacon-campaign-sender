@@ -1,15 +1,15 @@
 <?php
 /**
  * Plugin Name: Beacon Campaign Sender
- * Description: Email and push notification campaign manager with AI content generation, Brevo integration, and Firebase push delivery.
- * Version: 1.1.4
+ * Description: Email and push notification campaign manager with AI content generation, sending through Brevo or Amazon SES, and Firebase push delivery.
+ * Version: 1.2.0
  * Author: Joe Campbell
  * Author URI: https://aisystemadmin.com/joe-campbell/
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: beacon-campaign-sender
  * Domain Path: /languages
- * Requires at least: 5.8
+ * Requires at least: 5.9
  * Requires PHP: 7.4
  *
  * @package Bcsend_Plugin
@@ -20,19 +20,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'BCSEND_VERSION', '1.1.4' );
+define( 'BCSEND_VERSION', '1.2.0' );
 // Schema/self-heal generation, independent of the display version (which
 // only changes at release time). Bump when tables, capabilities, or stored
 // settings need a one-time upgrade pass; the pass runs once per site, not
 // on every request.
-define( 'BCSEND_DB_VERSION', '2' );
+define( 'BCSEND_DB_VERSION', '5' );
 define( 'BCSEND_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BCSEND_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'BCSEND_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 
 require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-encryption.php';
 require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-subscriber-ingest.php';
-// Activation runs before the rest of the plugin is loaded, and needs the list of AI models.
+// Switching the plugin on runs before the rest is loaded, and needs the list of AI models.
 require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-model-catalog.php';
 require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-activator.php';
 require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-deactivator.php';
@@ -217,15 +217,32 @@ function bcsend_get_campaign_reply_to( $campaign_reply_to = '' ) {
 /**
  * The site's email provider slug ('brevo' or 'ses').
  *
+ * Newsletters and website emails can use different services, so a site can
+ * move one after the other.
+ *
  * @since 1.2.0
  *
+ * @param string $purpose 'campaign' (newsletters, contacts) or 'site' (receipts, password resets).
  * @return string
  */
-function bcsend_get_email_provider_slug() {
+function bcsend_get_email_provider_slug( $purpose = 'campaign' ) {
 	$settings = get_option( 'bcsend_settings', array() );
-	$provider = isset( $settings['email_provider'] ) ? (string) $settings['email_provider'] : 'brevo';
+	$key      = 'site' === $purpose ? 'site_mail_provider' : 'email_provider';
+	$provider = isset( $settings[ $key ] ) ? (string) $settings[ $key ] : 'brevo';
 
 	return in_array( $provider, array( 'brevo', 'ses' ), true ) ? $provider : 'brevo';
+}
+
+/**
+ * The email service to use. Both classes offer the same methods.
+ *
+ * @since 1.2.0
+ *
+ * @param string $purpose 'campaign' or 'site'.
+ * @return Bcsend_Brevo_API|Bcsend_SES_API
+ */
+function bcsend_mail_api( $purpose = 'campaign' ) {
+	return 'ses' === bcsend_get_email_provider_slug( $purpose ) ? new Bcsend_SES_API() : new Bcsend_Brevo_API();
 }
 
 /**
@@ -285,6 +302,15 @@ final class Bcsend_Plugin {
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-environment.php';
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-logger.php';
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-brevo-api.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-contacts.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-ses-client.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-ses-api.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-ses-webhook.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-public-links.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-mailings.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-mail-outbox.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-mail-alert.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-brevo-import.php';
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-compliance.php';
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-merge-tags.php';
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-email-auth-check.php';
@@ -327,6 +353,7 @@ final class Bcsend_Plugin {
 			require_once BCSEND_PLUGIN_DIR . 'admin/class-bcsend-analytics.php';
 			require_once BCSEND_PLUGIN_DIR . 'admin/class-bcsend-logs.php';
 			require_once BCSEND_PLUGIN_DIR . 'admin/class-bcsend-subscribers.php';
+			require_once BCSEND_PLUGIN_DIR . 'admin/class-bcsend-contacts-admin.php';
 			require_once BCSEND_PLUGIN_DIR . 'admin/class-bcsend-email-log.php';
 			require_once BCSEND_PLUGIN_DIR . 'admin/class-bcsend-test.php';
 			require_once BCSEND_PLUGIN_DIR . 'admin/class-bcsend-push-admin.php';
@@ -341,6 +368,10 @@ final class Bcsend_Plugin {
 		$this->register_privacy_hooks();
 		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
 		Bcsend_Subscribe_Endpoint::init();
+		Bcsend_Public_Links::init();
+		Bcsend_Mailings::init();
+		Bcsend_Mail_Outbox::init();
+		Bcsend_Mail_Alert::init();
 		Bcsend_Devices::init();
 		Bcsend_Web_Push::init();
 		add_filter( 'cron_schedules', array( $this, 'add_cron_schedules' ) );
@@ -490,6 +521,7 @@ final class Bcsend_Plugin {
 		);
 
 		Bcsend_Subscribe_Endpoint::register_rest_routes();
+		Bcsend_Ses_Webhook::register_rest_routes();
 	}
 
 	/**
@@ -568,6 +600,14 @@ final class Bcsend_Plugin {
 		Bcsend_Activator::register_capabilities_public();
 
 		Bcsend_Activator::migrate_settings_public();
+
+		global $wpdb;
+		$last_table = Bcsend_Contacts::table( 'outbox' );
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $last_table ) ) ) !== $last_table ) {
+			// Not remembered as done, so the next page view tries again.
+			Bcsend_Logger::log( 'settings', 'The database tables could not be created: ' . $wpdb->last_error, '', 'error' );
+			return;
+		}
 
 		update_option( 'bcsend_db_version', BCSEND_DB_VERSION );
 	}
@@ -797,8 +837,8 @@ final class Bcsend_Plugin {
 			wp_send_json_error( array( 'message' => __( 'Beacon Campaign Sender SMTP routing is disabled. Use the WordPress Default Mail test button instead.', 'beacon-campaign-sender' ) ) );
 		}
 
-		if ( empty( $settings['brevo_api_key'] ) ) {
-			wp_send_json_error( array( 'message' => __( 'Brevo API key not configured. Beacon Campaign Sender SMTP cannot be tested until Brevo is configured.', 'beacon-campaign-sender' ) ) );
+		if ( ! bcsend_mail_api( 'site' )->is_configured() ) {
+			wp_send_json_error( array( 'message' => __( 'The email service is not set up yet. Enter its key in Settings first.', 'beacon-campaign-sender' ) ) );
 		}
 
 		$before_log_id = $this->get_latest_email_log_id();
@@ -1357,6 +1397,16 @@ final class Bcsend_Plugin {
 			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'beacon-campaign-sender' ) ) );
 		}
 
+		if ( 'ses' === bcsend_get_email_provider_slug() ) {
+			$lists = bcsend_mail_api()->get_lists();
+			wp_send_json_success(
+				array(
+					'lists' => $lists,
+					'count' => count( $lists ),
+				)
+			);
+		}
+
 		$settings = get_option( 'bcsend_settings', array() );
 		$settings = Bcsend_Encryption::decrypt_settings( $settings );
 		$api_key  = isset( $settings['brevo_api_key'] ) ? $settings['brevo_api_key'] : '';
@@ -1558,7 +1608,7 @@ final class Bcsend_Plugin {
 
 		if ( 'brevo_list' === $segment['type'] && ! empty( $segment['brevo_list_id'] ) ) {
 			// Brevo list segments: fetch the latest count from the Brevo API.
-			$brevo     = new Bcsend_Brevo_API();
+			$brevo     = bcsend_mail_api();
 			$list_data = $brevo->get_list( (int) $segment['brevo_list_id'] );
 
 			if ( is_wp_error( $list_data ) ) {

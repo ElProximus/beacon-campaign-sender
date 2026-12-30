@@ -19,11 +19,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 ?>
 <div class="wrap bcsend-wrap">
+	<hr class="wp-header-end" />
 	<div class="bcsend-page-header">
 		<div class="bcsend-page-title-group">
 			<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Audience Ops', 'beacon-campaign-sender' ); ?></span>
 			<h1><?php esc_html_e( 'Subscribers', 'beacon-campaign-sender' ); ?></h1>
-			<p class="bcsend-page-lede"><?php esc_html_e( 'Review subscriber ingest attempts, watch pending retries, and inspect the exact Brevo payload snapshot stored for each row.', 'beacon-campaign-sender' ); ?></p>
+			<p class="bcsend-page-lede"><?php esc_html_e( 'Everyone who signed up on this website, and whether they were added to your contacts.', 'beacon-campaign-sender' ); ?></p>
 		</div>
 	</div>
 

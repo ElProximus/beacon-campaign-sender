@@ -23,12 +23,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 ?>
 <div class="wrap bcsend-wrap bcsend-analytics-wrap">
-	<div class="bcsend-section-header" style="display:flex;align-items:center;gap:10px;">
-		<h1 style="margin:0;"><?php esc_html_e( 'Campaign Analytics', 'beacon-campaign-sender' ); ?></h1>
+	<hr class="wp-header-end" />
+	<div class="bcsend-page-header">
+		<div class="bcsend-page-title-group">
+			<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Results', 'beacon-campaign-sender' ); ?></span>
+			<h1><?php esc_html_e( 'Campaign Analytics', 'beacon-campaign-sender' ); ?></h1>
+			<p class="bcsend-page-lede"><?php esc_html_e( 'How many people opened and clicked your newsletters.', 'beacon-campaign-sender' ); ?></p>
+		</div>
+		<div class="bcsend-page-actions">
 		<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=bcsend-analytics&refresh=1' ), 'bcsend_refresh_analytics' ) ); ?>" class="button">
-			<span class="dashicons dashicons-update" style="vertical-align:middle;margin-top:3px;"></span>
+			<span class="dashicons dashicons-update"></span>
 			<?php esc_html_e( 'Refresh', 'beacon-campaign-sender' ); ?>
 		</a>
+		</div>
 	</div>
 
 	<!-- Stats Cards -->

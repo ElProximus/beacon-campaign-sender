@@ -129,7 +129,7 @@ function bcsend_ability_get_analytics( $input = array() ) {
 	$stat_count   = 0;
 
 	if ( ! empty( $brevo_ids ) ) {
-		$brevo = new Bcsend_Brevo_API();
+		$brevo = bcsend_mail_api();
 
 		if ( $brevo->is_configured() ) {
 			foreach ( $brevo_ids as $brevo_campaign_id ) {

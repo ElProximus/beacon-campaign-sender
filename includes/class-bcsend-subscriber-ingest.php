@@ -92,7 +92,7 @@ class Bcsend_Subscriber_Ingest {
 
 		$duplicate = self::find_recent_duplicate( $email, $source );
 		if ( $duplicate ) {
-			return self::format_result_from_row( $duplicate, true );
+			return self::check_block( self::format_result_from_row( $duplicate, true ), $payload );
 		}
 
 		$subscriber_id = self::insert_pending_row( $payload, $list_ids );
@@ -348,7 +348,7 @@ class Bcsend_Subscriber_Ingest {
 	 * @return array
 	 */
 	private static function send_to_brevo( $subscriber_id, $payload, $list_ids, $retry_count ) {
-		$brevo = new Bcsend_Brevo_API();
+		$brevo = bcsend_mail_api();
 
 		if ( ! $brevo->is_configured() ) {
 			self::schedule_retry( $subscriber_id, $retry_count, 'Brevo API key is not configured.', array() );
@@ -363,7 +363,13 @@ class Bcsend_Subscriber_Ingest {
 			);
 		}
 
-		$response = $brevo->create_contact( $payload['email'], self::build_attributes( $payload ), $list_ids );
+		$attributes = self::build_attributes( $payload );
+		$known      = 'subscribe_page' === $payload['source'] && $brevo instanceof Bcsend_SES_API ? Bcsend_Contacts::find( $payload['email'] ) : null;
+		if ( $known ) {
+			// Anyone can type any address into a public form, so it only fills in what is still empty.
+			$attributes = array_diff_key( $attributes, array_filter( Bcsend_Contacts::attributes( $known ) ) );
+		}
+		$response = $brevo->create_contact( $payload['email'], $attributes, $list_ids );
 
 		if ( is_wp_error( $response ) ) {
 			$error_data = $response->get_error_data();
@@ -391,7 +397,36 @@ class Bcsend_Subscriber_Ingest {
 			false
 		);
 
+		$result = self::check_block( $result, $payload );
+		if ( 'confirmed' !== $result['status'] ) {
+			return $result;
+		}
+
 		do_action( 'bcsend_subscriber_registered', $payload['email'], $payload['source'], $result, $payload );
+
+		return $result;
+	}
+
+	/**
+	 * Someone who is blocked is not subscribed yet, even though the sign-up was saved.
+	 *
+	 * @param array $result  Result of a sign-up.
+	 * @param array $payload Sign-up; metadata caller tells when a manager added the person.
+	 * @return array Result with status confirm_email or blocked when that is so.
+	 */
+	private static function check_block( $result, $payload ) {
+		$caller = isset( $payload['metadata']['caller'] ) ? $payload['metadata']['caller'] : '';
+		if ( 'confirmed' !== $result['status'] || in_array( $caller, array( 'mcp_ability', 'mcp_bulk_ability' ), true ) || ! bcsend_mail_api() instanceof Bcsend_SES_API ) {
+			return $result;
+		}
+
+		$state = Bcsend_Contacts::return_state( $result['email'] );
+		if ( 'may_return' === $state ) {
+			Bcsend_Public_Links::ask_to_return( $result['email'] );
+			$result['status'] = 'confirm_email';
+		} elseif ( 'blocked' === $state ) {
+			$result['status'] = 'blocked';
+		}
 
 		return $result;
 	}

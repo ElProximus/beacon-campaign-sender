@@ -24,20 +24,10 @@ $compose_url = add_query_arg(
 	admin_url( 'admin.php' )
 );
 
-$status_colors = array(
-	'pending'    => '#2271b1',
-	'scheduled'  => '#dba617',
-	'processing' => '#d63638',
-	'sending'    => '#d63638',
-	'sent'       => '#00a32a',
-	'failed'     => '#d63638',
-	'expired'    => '#787c82',
-	'cancelled'  => '#787c82',
-);
-
 $status_options = array( 'all', 'pending', 'scheduled', 'sending', 'sent', 'failed', 'expired', 'cancelled' );
 ?>
 <div class="wrap bcsend-wrap bcsend-push-wrap">
+	<hr class="wp-header-end" />
 	<div class="bcsend-page-header">
 		<div class="bcsend-page-title-group">
 			<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Delivery', 'beacon-campaign-sender' ); ?></span>
@@ -131,8 +121,6 @@ $status_options = array( 'all', 'pending', 'scheduled', 'sending', 'sent', 'fail
 						admin_url( 'admin.php' )
 					);
 
-					$color = isset( $status_colors[ $push->status ] ) ? $status_colors[ $push->status ] : '#787c82';
-
 					// Recipient summary.
 					$target_label = __( 'All App Users', 'beacon-campaign-sender' );
 					if ( 'by_role' === $push->target_type && ! empty( $push->target_data ) ) {
@@ -166,7 +154,7 @@ $status_options = array( 'all', 'pending', 'scheduled', 'sending', 'sent', 'fail
 							<?php endif; ?>
 						</td>
 						<td>
-							<span class="bcsend-status-badge" style="background: <?php echo esc_attr( $color ); ?>; color: #fff; padding: 2px 8px; border-radius: 3px; font-size: 12px;">
+							<span class="bcsend-badge bcsend-badge-<?php echo esc_attr( $push->status ); ?>">
 								<?php echo esc_html( ucfirst( $push->status ) ); ?>
 							</span>
 						</td>

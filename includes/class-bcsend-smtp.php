@@ -1,10 +1,9 @@
 <?php
 /**
- * Email routing via Brevo transactional API for all WordPress emails.
+ * Email routing for all WordPress emails, via Brevo or Amazon SES.
  *
  * Intercepts wp_mail() via the pre_wp_mail filter and sends through
- * Brevo's /v3/smtp/email API using the API key already configured
- * in Beacon Campaign Sender. No separate SMTP credentials needed.
+ * the email service chosen in Beacon Campaign Sender. No separate SMTP credentials needed.
  *
  * @package Bcsend_Plugin
  * @since   2.2.0
@@ -82,11 +81,18 @@ class Bcsend_Smtp {
 	private $force_from;
 
 	/**
-	 * Decrypted Brevo API key.
+	 * Email service for website mail (Brevo or Amazon SES).
 	 *
-	 * @var string
+	 * @var Bcsend_Brevo_API|Bcsend_SES_API
 	 */
-	private $api_key;
+	private $service;
+
+	/**
+	 * Email handed to the web host because the service failed: payload and error.
+	 *
+	 * @var array|null
+	 */
+	private $handed_over = null;
 
 	/**
 	 * Sender name from Beacon Campaign Sender settings.
@@ -103,7 +109,7 @@ class Bcsend_Smtp {
 	private $sender_email;
 
 	/**
-	 * Constructor. Reads settings and decrypts the API key.
+	 * Constructor. Reads settings and picks the email service.
 	 */
 	public function __construct() {
 		$settings = get_option( 'bcsend_settings', array() );
@@ -112,14 +118,13 @@ class Bcsend_Smtp {
 		$this->force_from   = ! empty( $settings['smtp_force_from'] );
 		$this->sender_name  = isset( $settings['brevo_sender_name'] ) ? $settings['brevo_sender_name'] : '';
 		$this->sender_email = isset( $settings['brevo_sender_email'] ) ? $settings['brevo_sender_email'] : '';
-
-		$encrypted_key = isset( $settings['brevo_api_key'] ) ? $settings['brevo_api_key'] : '';
-		$this->api_key = ! empty( $encrypted_key ) ? Bcsend_Encryption::decrypt( $encrypted_key ) : '';
+		$this->service      = bcsend_mail_api( 'site' );
 	}
 
 	/**
-	 * Register hooks. Only adds mail hooks when the feature is enabled
-	 * and the API key is configured.
+	 * Register hooks. Only adds mail hooks when the feature is enabled. With a
+	 * missing or unreadable key every email goes to the web host, but it is
+	 * still logged and tried again.
 	 *
 	 * @return void
 	 */
@@ -132,12 +137,22 @@ class Bcsend_Smtp {
 			add_action( 'wp_ajax_bcsend_dismiss_smtp_failure', array( __CLASS__, 'ajax_dismiss_failure_notice' ) );
 		}
 
-		if ( ! $this->enabled || empty( $this->api_key ) ) {
+		if ( ! $this->enabled ) {
 			return;
 		}
 
-		// Intercept wp_mail() and send via Brevo API (WP 5.7+).
+		// No key was ever saved, so there is no service to use. A key that cannot be read any more is another matter: that is logged and reported.
+		$settings = get_option( 'bcsend_settings', array() );
+		if ( ! $this->service->is_configured() && ! $this->service instanceof Bcsend_SES_API && empty( $settings['brevo_api_key'] ) ) {
+			return;
+		}
+
+		// Intercept wp_mail() and send via the email service (WP 5.7+).
 		add_filter( 'pre_wp_mail', array( $this, 'send_via_api' ), 10, 2 );
+
+		// See how it ended when the web host had to take over.
+		add_action( 'wp_mail_succeeded', array( $this, 'host_delivered' ) );
+		add_action( 'wp_mail_failed', array( $this, 'host_failed' ) );
 
 		// Force From name/email if enabled.
 		if ( $this->force_from && ! empty( $this->sender_email ) ) {
@@ -221,12 +236,31 @@ class Bcsend_Smtp {
 		}
 
 		// Attachments.
+		$missing = array();
 		if ( ! empty( $attachments ) ) {
-			$api_attachments = $this->process_attachments( $attachments );
+			list( $api_attachments, $missing ) = $this->process_attachments( $attachments );
 			if ( ! empty( $api_attachments ) ) {
 				$payload['attachment'] = $api_attachments;
 			}
 		}
+
+		// Dead and spam-reported addresses. Never write to them, also not through the web host.
+		$left_out = array();
+		if ( $this->service instanceof Bcsend_SES_API ) {
+			list( $cleaned, $left_out ) = Bcsend_Contacts::without_suppressed( $payload );
+			$payload                    = empty( $cleaned['to'] ) ? $payload : $cleaned;
+		}
+
+		$notes = array();
+		if ( $missing ) {
+			/* translators: %s: file names */
+			$notes[] = sprintf( __( 'Sent without these files, which could not be read or are too large: %s.', 'beacon-campaign-sender' ), implode( ', ', $missing ) );
+		}
+		if ( $left_out ) {
+			/* translators: %s: email addresses */
+			$notes[] = sprintf( __( 'Not sent to these blocked addresses: %s.', 'beacon-campaign-sender' ), implode( ', ', $left_out ) );
+		}
+		$notes = implode( ' ', $notes );
 
 		$log_data = array(
 			'to_email'           => is_array( $to ) ? implode( ', ', $to ) : $to,
@@ -243,12 +277,14 @@ class Bcsend_Smtp {
 		);
 		$log_data = Bcsend_Email_Log::prepare_log_data( $log_data );
 
-		$brevo    = new Bcsend_Brevo_API();
-		$response = $brevo->send_transactional( $payload );
+		$response = $this->service->is_configured()
+			? $this->service->send_transactional( $payload )
+			: new WP_Error( 'bcsend_not_configured', __( 'The key of the email service is missing or cannot be read. Enter it again under Beacon > Settings.', 'beacon-campaign-sender' ) );
 
 		// Success (201 = created, 202 = accepted/scheduled).
 		if ( ! is_wp_error( $response ) ) {
-			$log_data['status']           = 'sent';
+			$log_data['status']        = 'sent';
+			$log_data['error_message'] = '' !== $notes ? $notes : null;
 			// Brevo IDs look like "<...@smtp-relay...>"; sanitize_text_field()
 			// would strip them as HTML tags, so keep printable ASCII instead.
 			$log_data['brevo_message_id'] = isset( $response['messageId'] ) ? substr( preg_replace( '/[^\x21-\x7E]/', '', (string) $response['messageId'] ), 0, 100 ) : null;
@@ -267,7 +303,7 @@ class Bcsend_Smtp {
 		$error_code = is_array( $error_data ) && isset( $error_data['status_code'] )
 			? (int) $error_data['status_code']
 			: 0;
-		$error_msg  = $response->get_error_message();
+		$error_msg  = trim( $response->get_error_message() . ' ' . $notes );
 
 		self::record_smtp_failure();
 
@@ -285,13 +321,30 @@ class Bcsend_Smtp {
 
 		$log_data['status']        = 'fallback_attempted';
 		$log_data['error_message'] = $error_msg;
-		Bcsend_Email_Log::insert( $log_data );
+		$log_id                    = (int) Bcsend_Email_Log::insert( $log_data );
 
 		Bcsend_Logger::log(
 			'wp_email',
-			sprintf( 'Brevo failed after retries for "%s" to %s. Falling back to PHP mail.', $subject, $to_log ),
+			sprintf( 'The email service failed for "%s" to %s. Handing it to the web host.', $subject, $to_log ),
 			$error_msg,
 			'warning'
+		);
+
+		if ( $left_out ) {
+			// WordPress would also write to the blocked addresses, so the host gets the cleaned email.
+			if ( Bcsend_Mail_Outbox::send_by_host( $payload ) ) {
+				Bcsend_Email_Log::update( $log_id, array( 'status' => 'fallback_sent' ) );
+				Bcsend_Mail_Outbox::alert( $error_msg );
+				return true;
+			}
+			$this->keep_for_later( $payload, $log_id );
+			return false;
+		}
+
+		$this->handed_over = array(
+			'payload' => $payload,
+			'error'   => $error_msg,
+			'log_id'  => $log_id,
 		);
 
 		remove_filter( 'pre_wp_mail', array( $this, 'send_via_api' ), 10 );
@@ -308,7 +361,17 @@ class Bcsend_Smtp {
 	 * @return bool
 	 */
 	private function is_retryable_error( $status_code, $error ) {
-		if ( in_array( $status_code, array( 400, 401, 403, 404 ), true ) ) {
+		// Amazon: hand over everything except mail to addresses on our own block list.
+		if ( 'bcsend_ses_error' === $error->get_error_code() ) {
+			return 'blocked' !== Bcsend_Ses_Client::kind( $error );
+		}
+
+		// Brevo refused the key or the account, not this email: the web host can still send it.
+		if ( in_array( $status_code, array( 401, 403 ), true ) ) {
+			return true;
+		}
+
+		if ( in_array( $status_code, array( 400, 404 ), true ) ) {
 			return false;
 		}
 
@@ -371,10 +434,7 @@ class Bcsend_Smtp {
 			'from_name'  => '',
 			'is_html'    => false,
 		);
-
-		if ( empty( $headers ) ) {
-			return $result;
-		}
+		$type   = 'text/plain';
 
 		if ( ! is_array( $headers ) ) {
 			$headers = explode( "\n", str_replace( "\r\n", "\n", $headers ) );
@@ -397,9 +457,7 @@ class Bcsend_Smtp {
 
 			switch ( $name ) {
 				case 'content-type':
-					if ( false !== stripos( $value, 'text/html' ) ) {
-						$result['is_html'] = true;
-					}
+					$type = trim( explode( ';', $value )[0] );
 					break;
 
 				case 'cc':
@@ -430,42 +488,49 @@ class Bcsend_Smtp {
 			}
 		}
 
+		// Other plugins choose the type with this WordPress filter instead of a header.
+		// WooCommerce's "multipart" emails carry the HTML version as their text.
+		$type              = strtolower( (string) apply_filters( 'wp_mail_content_type', $type ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter.
+		$result['is_html'] = in_array( $type, array( 'text/html', 'multipart/alternative' ), true );
+
 		return $result;
 	}
 
 	/**
 	 * Process file attachments into Brevo API format.
 	 *
-	 * @param array $attachments Array of file paths.
-	 * @return array Brevo attachment objects with name and content (base64).
+	 * @param array|string $attachments File paths, one per line when a string. Text keys are the names to show.
+	 * @return array Attachment objects with name and content (base64), and the names of files left out.
 	 */
 	private function process_attachments( $attachments ) {
-		$result = array();
+		$result  = array();
+		$missing = array();
 
-		foreach ( $attachments as $path ) {
-			$path = trim( $path );
-			if ( empty( $path ) || ! is_readable( $path ) ) {
+		if ( ! is_array( $attachments ) ) {
+			$attachments = explode( "\n", str_replace( "\r\n", "\n", (string) $attachments ) );
+		}
+
+		foreach ( $attachments as $name => $path ) {
+			$path = trim( (string) $path );
+			if ( '' === $path ) {
 				continue;
 			}
+			$name = is_string( $name ) && '' !== $name ? $name : basename( $path );
 
 			// Brevo has a 10MB total attachment limit.
-			$size = filesize( $path );
-			if ( $size > 10 * 1024 * 1024 ) {
-				continue;
-			}
-
-			$content = file_get_contents( $path );
+			$content = is_file( $path ) && is_readable( $path ) && filesize( $path ) <= 10 * 1024 * 1024 ? file_get_contents( $path ) : false;
 			if ( false === $content ) {
+				$missing[] = $name;
 				continue;
 			}
 
 			$result[] = array(
-				'name'    => basename( $path ),
+				'name'    => $name,
 				'content' => base64_encode( $content ),
 			);
 		}
 
-		return $result;
+		return array( $result, $missing );
 	}
 
 	/**
@@ -505,6 +570,58 @@ class Bcsend_Smtp {
 	public function restore_pre_wp_mail_filter() {
 		remove_action( 'phpmailer_init', array( $this, 'restore_pre_wp_mail_filter' ), PHP_INT_MAX );
 		add_filter( 'pre_wp_mail', array( $this, 'send_via_api' ), 10, 2 );
+	}
+
+	/**
+	 * The web host took an email the service could not send.
+	 *
+	 * @return void
+	 */
+	public function host_delivered() {
+		if ( null === $this->handed_over ) {
+			return;
+		}
+
+		$error = $this->handed_over['error'];
+		Bcsend_Email_Log::update( $this->handed_over['log_id'], array( 'status' => 'fallback_sent' ) );
+		$this->handed_over = null;
+		Bcsend_Mail_Outbox::alert( $error );
+	}
+
+	/**
+	 * The web host failed too: keep the email and try again later.
+	 *
+	 * @return void
+	 */
+	public function host_failed() {
+		if ( null === $this->handed_over ) {
+			return;
+		}
+
+		$payload           = $this->handed_over['payload'];
+		$log_id            = $this->handed_over['log_id'];
+		$this->handed_over = null;
+		if ( ! has_filter( 'pre_wp_mail', array( $this, 'send_via_api' ) ) ) {
+			$this->restore_pre_wp_mail_filter();
+		}
+		$this->keep_for_later( $payload, $log_id );
+	}
+
+	/**
+	 * Keep an email that nobody could send, to try it again.
+	 *
+	 * @param array $payload Email payload.
+	 * @param int   $log_id  Its line in the Email Log.
+	 * @return void
+	 */
+	private function keep_for_later( $payload, $log_id ) {
+		if ( Bcsend_Mail_Outbox::add( $payload, $log_id ) ) {
+			Bcsend_Email_Log::update( $log_id, array( 'status' => 'waiting' ) );
+			Bcsend_Logger::log( 'wp_email', sprintf( 'The web host could not send "%s" either. Beacon will try again in a few minutes.', $payload['subject'] ), '', 'warning' );
+		} else {
+			Bcsend_Email_Log::update( $log_id, array( 'status' => 'failed' ) );
+			Bcsend_Logger::log( 'wp_email', sprintf( 'Lost: "%s" could not be sent, and could not be kept for later.', $payload['subject'] ), '', 'error' );
+		}
 	}
 
 	/**

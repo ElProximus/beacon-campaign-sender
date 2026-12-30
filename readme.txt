@@ -1,14 +1,14 @@
 === Beacon Campaign Sender ===
 Contributors: Joe12345Campbell
 Tags: email, newsletter, push notifications, ai, marketing
-Requires at least: 5.8
+Requires at least: 5.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.4
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI-assisted email, push notification, and social campaign management for WordPress via Brevo, Firebase, and Zernio.
+AI-assisted email, push notification, and social campaigns for WordPress via Brevo or Amazon SES, Firebase, and Zernio.
 
 == Description ==
 
@@ -18,14 +18,15 @@ Beacon Campaign Sender brings campaign management that usually takes three or fo
 
 **Key features**
 
-- **Email campaigns through Brevo** — compose, preview, schedule, and send, with deliverability handled by Brevo's API.
-- **Audience management & segmentation** — organize contacts, sync Brevo lists, and target the right people.
+- **Email campaigns through Brevo or Amazon SES** — compose, preview, schedule, and send with the service you choose.
+- **Your own contact list (with Amazon SES)** — contacts, lists, unsubscribes, bounces, opens and clicks are kept on your own site.
+- **Audience management & segmentation** — organize contacts, sync lists, and target the right people.
 - **Mobile push notifications** — deliver to devices through Firebase Cloud Messaging.
 - **Social publishing with Zernio** — post to 12+ platforms from the same composer.
 - **AI-assisted drafting** — generate and refine campaign content with Claude (Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5) and OpenAI (GPT-6.2 Sol, GPT-6.3 Astra, GPT-6 Luna) models, running as reliable background jobs.
 - **Brand voice control** — keep every AI draft sounding like you.
 - **Newsletter signup forms** — drop a form on any page with a shortcode, or build your own with custom HTML.
-- **WordPress email routing (optional)** — route all of your site's `wp_mail()` traffic through Brevo, replacing a separate SMTP plugin.
+- **WordPress email routing (optional)** — route all of your site's `wp_mail()` traffic through Brevo or Amazon SES, replacing a separate SMTP plugin. If the service cannot take an email, your web host sends it instead.
 - **Privacy-friendly** — subscriber, email-log, AI-job, and push-device data is stored locally on your own site. Subscriber, email-log, and push-device records integrate with WordPress personal-data exporters and erasers; AI-job records expire automatically within 30 days.
 
 One dashboard, every channel, no glue code — so you can spend your time on the message, not the plumbing.
@@ -48,18 +49,45 @@ Yes. Beacon Campaign Sender can connect to external services depending on which 
 Beacon Campaign Sender can integrate with:
 
 - Brevo for email delivery, contact lists, and campaign data
+- Amazon SES for email delivery, with Amazon SNS for bounce and complaint reports
 - OpenAI for AI content generation
 - Anthropic for AI content generation
 - Firebase Cloud Messaging for push notification delivery
 - Zernio for social publishing and webhook status updates
 
+= How do I set up Amazon SES? =
+
+You need your own AWS account. Amazon bills you directly for what you send.
+
+1. In Amazon SES, verify your domain and ask for production access. Until Amazon approves it, you can only write to addresses you verified.
+2. In AWS IAM, make a user that may only use `ses:SendRawEmail`, `ses:SendEmail`, `ses:GetAccount` and `ses:GetEmailIdentity`, and create an access key for it.
+3. In Beacon, open Settings > Email Service, enter the region and the key, save, and press Test Connection.
+4. In Amazon SNS, make a topic, paste its ARN in the same screen and save. Add an HTTPS subscription to the topic with the address shown there, and choose the topic for bounces and complaints of your domain in SES. Newsletters need this, so Beacon can stop writing to dead addresses.
+5. Coming from Brevo? Press Copy From Brevo before you switch newsletters to Amazon. The two are separate systems: Beacon copies once and does not keep them in step, so check Brevo yourself for anyone who unsubscribes there later.
+
+The keys can also be set in `wp-config.php` with `BCSEND_SES_ACCESS_KEY` and `BCSEND_SES_SECRET_KEY`.
+
+= How fast are newsletters sent through Amazon SES? =
+
+Beacon sends in the background with WordPress's own timer (WP-Cron), a few emails per second and never faster than your Amazon limit. For large lists or sites with few visitors, let your server call `wp-cron.php` every five minutes.
+
+Developers: `bcsend_newsletter_run_time` sets how many seconds one background run lasts (100), for web hosts that stop long jobs.
+
+= My site is behind a proxy or CDN. Do sign-up forms work? =
+
+Yes. Beacon knows Cloudflare and load balancers on your own network. Behind another service, visitors share a larger limit of 50 sign-ups per hour; use the `bcsend_client_ip` filter to give Beacon the visitor's real address, or `bcsend_subscribe_limits` to change the limits.
+
+= Can someone who unsubscribed sign up again? =
+
+Yes. With Amazon SES they get an email with a link to confirm it, because anyone can type any address into a form. With Brevo, Brevo decides.
+
 = Does this plugin override `wp_mail()`? =
 
-It can, but only when an administrator enables the `WordPress Email Routing` setting. When that setting is active, WordPress core emails and emails sent by other plugins can be routed through Brevo instead of the site’s default mail transport.
+It can, but only when an administrator enables the `WordPress Email Routing` setting. When that setting is active, WordPress core emails and emails sent by other plugins can be routed through Brevo or Amazon SES instead of the site’s default mail transport.
 
 = Will my SMTP plugin conflict? =
 
-No. Campaign emails are always sent directly to Brevo's API and do not pass through `wp_mail()`, so your SMTP plugin is never involved in campaign delivery. If you do not enable `WordPress Email Routing`, your SMTP plugin will continue to handle all other site email normally. If you do enable `WordPress Email Routing`, Beacon Campaign Sender will route `wp_mail()` traffic from WordPress core and other plugins through Brevo, in which case a separate SMTP plugin is no longer needed — please deactivate it to avoid conflicts.
+No. Campaign emails are always sent directly to the service you chose (Brevo or Amazon SES) and do not pass through `wp_mail()`, so your SMTP plugin is never involved in campaign delivery. If you do not enable `WordPress Email Routing`, your SMTP plugin will continue to handle all other site email normally. If you do enable `WordPress Email Routing`, Beacon Campaign Sender will route `wp_mail()` traffic from WordPress core and other plugins through that service, in which case a separate SMTP plugin is no longer needed — please deactivate it to avoid conflicts.
 
 = How do I add an email signup form to my site? =
 
@@ -72,7 +100,7 @@ Optional shortcode attributes:
 - `style` — "card" (default) or "inline"
 - `show_names` — "true" (default) or "false"
 - `button_text` — custom submit button label
-- `list_ids` — comma-separated Brevo list IDs that override the default list
+- `list_ids` — comma-separated list IDs that override the default list
 - `class` — extra CSS class(es) added to the form wrapper for styling
 
 = How do I change the look of the signup form? =
@@ -110,6 +138,23 @@ Service provider: Brevo
 Service URL: https://www.brevo.com/
 Privacy policy: https://www.brevo.com/legal/privacypolicy/
 Terms: https://www.brevo.com/legal/termsofuse/
+
+= Amazon SES and Amazon SNS =
+
+If you choose Amazon SES, Beacon Campaign Sender sends email through the Amazon SES API in the AWS region you set, with your own AWS account. Contact lists, unsubscribes, opens and clicks are not sent to Amazon; they are kept in your own WordPress database.
+
+Data sent to Amazon SES, each time an email is sent:
+- sender and recipient email addresses
+- email subject, message content and attachments
+
+The connection test and the sending screens also ask Amazon SES for your account's sending limit and whether your domain is verified.
+
+If you connect an Amazon SNS topic, Amazon SNS sends bounce and complaint reports to your site. Beacon answers Amazon's request to confirm the subscription, and downloads Amazon's public certificate to check that each report is genuine.
+
+Service provider: Amazon Web Services
+Service URL: https://aws.amazon.com/ses/ and https://aws.amazon.com/sns/
+Privacy policy: https://aws.amazon.com/privacy/
+Terms: https://aws.amazon.com/service-terms/
 
 = OpenAI =
 
@@ -179,11 +224,15 @@ Beacon Campaign Sender stores the following data locally in your WordPress datab
 - **Subscriber records** — email address, name, consent text, source, IP address, browser user agent, and referrer metadata for newsletter sign-ups.
 - **Email logs** — recipient addresses, subject, message body, headers, attachment metadata, sender details, delivery status, and error details for transactional email troubleshooting.
 - **Push-device tokens** — one token per subscribed browser or app, with its platform, subscription date, and (when the subscriber was logged in) the owning WordPress account. Tokens are deleted when a subscriber unsubscribes, on logout release, or automatically once Firebase reports them dead.
+- **Newsletter contacts (with Amazon SES, or after copying from Brevo)** — email address, name and other details, lists, and whether the person may be emailed.
+- **Newsletter results (with Amazon SES)** — who was sent each newsletter, and if and when that person opened it, clicked a link, unsubscribed, bounced or complained. Opens are counted with a one-pixel image and clicks with a redirect, both on your own site.
+- **Addresses that may not be emailed** — kept after a contact is deleted or erased, so nobody who unsubscribed is written to again by mistake.
+- **Waiting emails** — an email that neither the email service nor the web host could send is kept encrypted until it is sent, for at most 14 days.
 - **AI generation jobs** — the prompt, selected campaign context, generated result, and job status for each AI generation. These records are retained for a maximum of 30 days and then deleted automatically.
 
-WordPress personal-data export and erasure requests cover the subscriber, email-log, and push-device records. AI-job records are not included in the exporters/erasers; they expire automatically on the 30-day schedule instead.
+WordPress personal-data export and erasure requests cover the subscriber, newsletter-contact, newsletter-result, email-log, waiting-email, and push-device records. AI-job records are not included in the exporters/erasers; they expire automatically on the 30-day schedule instead.
 
-Data sent to external services (Brevo, OpenAI, Anthropic, Firebase, Zernio) is described service-by-service in the Uses External Services section above.
+Data sent to external services (Brevo, Amazon SES, OpenAI, Anthropic, Firebase, Zernio) is described service-by-service in the Uses External Services section above.
 
 == Third-Party Libraries ==
 
@@ -197,6 +246,25 @@ Beacon Campaign Sender bundles the Firebase JavaScript SDK (compat builds) for w
 - License: Apache License 2.0 (Copyright Google LLC); a complete copy is bundled at `assets/js/vendor/firebase/LICENSE`
 
 == Changelog ==
+
+= 1.2.0 =
+* New: Amazon SES as an alternative to Brevo. Choose the service for website emails and for newsletters separately under Settings > Email Service. Brevo stays the default
+* New: if Amazon cannot take a website email, the web host sends it instead. If that fails too, it is kept encrypted and tried again four times over about 6 hours
+* New: a red warning in the admin bar and wp-admin when an email has waited more than 6 hours, and the Email Log shows where each email stands, with Send Now
+* Fixed: when Brevo refuses the API key, website emails go to the web host instead of being lost
+* New: Contacts screen with search, lists, adding people, blocking and a CSV download, used when newsletters go through Amazon
+* New: own unsubscribe page and one-click unsubscribe, open and click counts, and automatic blocking of dead addresses and spam complaints. Unsubscribing never stops receipts or account emails
+* New: someone who unsubscribed can sign up again, and confirms it with a link in an email (Amazon SES)
+* New: copy lists, contacts, blocked addresses and old reports from Brevo
+* New: Stop Sending button for a newsletter that is on its way (Amazon SES). Send Now goes on with the people who did not get it yet
+* New: disconnect Brevo by deleting its saved key
+* New: personal data export and erasure include newsletter contacts
+* New: opens and clicks can be switched off (Amazon SES)
+* Changed: with email routing on, WordPress email that Brevo cannot take goes to your web host, and the site's administrator gets one email a day about it
+* Changed: email routing respects the `wp_mail_content_type` filter, and accepts named attachments
+* Changed: sign-ups are limited to 200 an hour for the whole site. Filter: `bcsend_subscribe_limits`
+* For developers: with Amazon SES, `Bcsend_Subscriber_Ingest::register()` can also return the status `confirm_email` or `blocked`; `bcsend_subscriber_registered` does not fire for those
+* Changed: sign-up forms count attempts by the visitor's real address, which can no longer be faked with a header. Sites behind their own proxy can use the `bcsend_client_ip` filter
 
 = 1.1.4 =
 * Fixed: switching the plugin on for the first time stopped with a critical error (since 1.1.0). Sites where it was already active were not affected
@@ -223,7 +291,7 @@ Beacon Campaign Sender bundles the Firebase JavaScript SDK (compat builds) for w
 = 1.1.1 =
 * New: Claude Fable 5.1 (Anthropic's most capable model) with the same one-time Opus 5 fallback after a safety refusal; Fable 5 moves to Legacy
 * New: GPT-6 Astra (OpenAI's most capable model) with background-mode generation; GPT-5.6 Terra stays the recommended default
-* Fix: AI generation jobs died instantly on LiteSpeed hosts (Hostinger) - the server kills a request the moment its caller disconnects, so background workers never reached the AI provider; the worker now finishes its HTTP response first (litespeed_finish_request / fastcgi_finish_request) and keeps running
+* Fix: AI generation jobs died instantly on LiteSpeed hosts - the server kills a request the moment its caller disconnects, so background workers never reached the AI provider; the worker now finishes its HTTP response first (litespeed_finish_request / fastcgi_finish_request) and keeps running
 * Fix: the campaign controls column no longer pins to the top when it is taller than the window, which trapped its lower fields under the Save/Approve bar; it pins only when it fits, and focused fields scroll clear of the bar
 * Improved: the email preview now grows to show the entire email - no inner scrollbar - and re-fits when images load, the content changes, or the window resizes
 * Improved: unchecking Include Email no longer hides the preview panel and shifts the whole composer; the preview stays in place, paused and dimmed, with a card that turns email back on in one click

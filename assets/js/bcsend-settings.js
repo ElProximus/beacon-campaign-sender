@@ -19,6 +19,7 @@
         init: function() {
             this.restoreTab();
             this.bindTestButtons();
+            this.bindBrevoImport();
             this.bindZernioControls();
             this.bindFirebaseValidation();
             this.bindModelSelector();
@@ -135,6 +136,8 @@
         bindTestButtons: function() {
             var actionMap = {
                 brevo: 'bcsend_test_brevo',
+                ses: 'bcsend_test_ses',
+                'ses-reports': 'bcsend_test_ses_reports',
                 zernio: 'bcsend_test_zernio',
                 anthropic: 'bcsend_test_anthropic',
                 openai: 'bcsend_test_openai',
@@ -152,6 +155,46 @@
                 }
 
                 Settings.runTest($btn, $result, action);
+            });
+        },
+
+        /**
+         * Copy contacts and old reports from Brevo, one page at a time.
+         */
+        bindBrevoImport: function() {
+            // The reminder shows as soon as the other newsletter service is chosen.
+            var $separate = $('#bcsend-separate');
+            var $services = $('input[name="bcsend_settings[email_provider]"]');
+            var remind = function() {
+                $separate.toggle($services.filter(':checked').val() !== $separate.data('saved'));
+            };
+            $services.on('change', remind);
+            remind();
+
+            var $btn = $('#bcsend-brevo-import');
+            var $status = $('#bcsend-brevo-import-status');
+            var labels = $btn.data('labels') || {};
+
+            var next = function(step, offset) {
+                $status.removeClass('is-error is-success').text((labels[step] || '') + (offset ? ' (' + offset + ')' : ''));
+                Bcsend.ajax('bcsend_brevo_import', { step: step, offset: offset }, function(response) {
+                    if (!response.success) {
+                        Bcsend.loading($btn, false);
+                        $status.addClass('is-error').text((response.data && response.data.message) || labels.stopped);
+                        return;
+                    }
+                    if (response.data.done) {
+                        Bcsend.loading($btn, false);
+                        $status.addClass('is-success').text(response.data.message);
+                        return;
+                    }
+                    next(response.data.step, response.data.offset);
+                });
+            };
+
+            $btn.on('click', function() {
+                Bcsend.loading($btn, true);
+                next('lists', 0);
             });
         },
 

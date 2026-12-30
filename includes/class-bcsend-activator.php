@@ -59,6 +59,124 @@ class Bcsend_Activator {
 	}
 
 	/**
+	 * Tables used when Beacon keeps contacts and sends newsletters itself.
+	 *
+	 * @param string $charset_collate Charset clause.
+	 * @return void
+	 */
+	private static function create_own_sending_tables( $charset_collate ) {
+		global $wpdb;
+
+		$prefix = $wpdb->prefix . 'bcsend_';
+
+		dbDelta(
+			"CREATE TABLE {$prefix}contacts (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			email varchar(191) NOT NULL,
+			attributes_json longtext DEFAULT NULL,
+			email_blocked tinyint(1) NOT NULL DEFAULT 0,
+			block_reason varchar(32) DEFAULT NULL,
+			blocked_at datetime DEFAULT NULL,
+			allowed_at datetime DEFAULT NULL,
+			sms_blocked tinyint(1) NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			modified_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY email (email),
+			KEY email_blocked (email_blocked)
+		) $charset_collate;"
+		);
+		dbDelta(
+			"CREATE TABLE {$prefix}lists (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			name varchar(255) NOT NULL,
+			folder_id bigint(20) unsigned NOT NULL DEFAULT 1,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id)
+		) $charset_collate;"
+		);
+		dbDelta(
+			"CREATE TABLE {$prefix}list_contacts (
+			list_id bigint(20) unsigned NOT NULL,
+			contact_id bigint(20) unsigned NOT NULL,
+			added_at datetime NOT NULL,
+			PRIMARY KEY  (list_id,contact_id),
+			KEY contact_id (contact_id)
+		) $charset_collate;"
+		);
+		dbDelta(
+			"CREATE TABLE {$prefix}suppressions (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			email varchar(191) NOT NULL,
+			reason varchar(32) NOT NULL,
+			detail varchar(500) DEFAULT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY email (email)
+		) $charset_collate;"
+		);
+		dbDelta(
+			"CREATE TABLE {$prefix}mailings (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			name varchar(255) NOT NULL DEFAULT '',
+			subject text DEFAULT NULL,
+			html_content longtext DEFAULT NULL,
+			links_json longtext DEFAULT NULL,
+			reply_to varchar(255) DEFAULT NULL,
+			list_ids_json text DEFAULT NULL,
+			status varchar(20) NOT NULL DEFAULT 'draft',
+			recipients int(10) unsigned NOT NULL DEFAULT 0,
+			failures int(10) unsigned NOT NULL DEFAULT 0,
+			last_error text DEFAULT NULL,
+			stats_json longtext DEFAULT NULL,
+			locked_until datetime DEFAULT NULL,
+			created_at datetime NOT NULL,
+			started_at datetime DEFAULT NULL,
+			completed_at datetime DEFAULT NULL,
+			PRIMARY KEY  (id),
+			KEY status (status)
+		) $charset_collate;"
+		);
+		dbDelta(
+			"CREATE TABLE {$prefix}sends (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			mailing_id bigint(20) unsigned NOT NULL,
+			contact_id bigint(20) unsigned NOT NULL,
+			email varchar(191) NOT NULL,
+			status varchar(20) NOT NULL DEFAULT 'queued',
+			message_id varchar(100) DEFAULT NULL,
+			error_message varchar(500) DEFAULT NULL,
+			bounce_type varchar(10) DEFAULT NULL,
+			created_at datetime NOT NULL,
+			sent_at datetime DEFAULT NULL,
+			opened_at datetime DEFAULT NULL,
+			clicked_at datetime DEFAULT NULL,
+			unsubscribed_at datetime DEFAULT NULL,
+			bounced_at datetime DEFAULT NULL,
+			complained_at datetime DEFAULT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY mailing_email (mailing_id,email),
+			KEY mailing_status (mailing_id,status),
+			KEY message_id (message_id),
+			KEY contact_id (contact_id)
+		) $charset_collate;"
+		);
+		dbDelta(
+			"CREATE TABLE {$prefix}outbox (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			log_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			payload longtext NOT NULL,
+			tries tinyint(3) unsigned NOT NULL DEFAULT 0,
+			next_try_at datetime NOT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY next_try_at (next_try_at),
+			KEY log_id (log_id)
+		) $charset_collate;"
+		);
+	}
+
+	/**
 	 * Create database tables using dbDelta.
 	 */
 	private static function create_tables() {
@@ -374,8 +492,8 @@ class Bcsend_Activator {
 		dbDelta( $sql_subscribers );
 		dbDelta( $sql_ai_jobs );
 		dbDelta( $sql_devices );
-
-		update_option( 'bcsend_db_version', BCSEND_DB_VERSION );
+		// The version is saved by the main plugin file, once the tables are really there.
+		self::create_own_sending_tables( $charset_collate );
 	}
 
 	/**
@@ -638,6 +756,9 @@ class Bcsend_Activator {
 		if ( empty( $subscribers_exists ) ) {
 			self::create_tables();
 		}
+
+		// v1.2.0: runs once per version, and adds whatever table or column is missing.
+		self::create_tables();
 	}
 
 	/**

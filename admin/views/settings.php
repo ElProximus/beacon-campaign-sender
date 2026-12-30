@@ -16,10 +16,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$active_tab = isset( $_GET['tab'] ) ? sanitize_text_field( wp_unslash( $_GET['tab'] ) ) : 'brevo';
+$active_tab = isset( $_GET['tab'] ) ? sanitize_text_field( wp_unslash( $_GET['tab'] ) ) : 'email-service';
 $env        = Bcsend_Environment::get_instance();
 
-$settings_tabs                       = array(
+$settings_tabs              = array(
+	'email-service'    => __( 'Email Service', 'beacon-campaign-sender' ),
 	'brevo'            => __( 'Brevo', 'beacon-campaign-sender' ),
 	'sending'          => __( 'Sending', 'beacon-campaign-sender' ),
 	'push'             => __( 'Push', 'beacon-campaign-sender' ),
@@ -36,6 +37,7 @@ $zernio_profile_name        = get_option( 'bcsend_zernio_profile_name', '' );
 $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', array() );
 ?>
 <div class="wrap bcsend-wrap bcsend-settings-wrap">
+	<hr class="wp-header-end" />
 	<div class="bcsend-page-header">
 		<div class="bcsend-page-title-group">
 			<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Configuration', 'beacon-campaign-sender' ); ?></span>
@@ -84,6 +86,11 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 	<form method="post" action="options.php" class="bcsend-settings-form">
 		<?php settings_fields( Bcsend_Settings::SETTINGS_GROUP ); ?>
 
+		<!-- Email Service Tab -->
+		<div class="bcsend-tab-content" <?php echo ( 'email-service' !== $active_tab ) ? 'style="display:none;"' : 'style="display:block;"'; ?> id="bcsend-tab-email-service">
+			<?php require __DIR__ . '/settings-email-service.php'; ?>
+		</div>
+
 		<!-- Brevo Tab -->
 		<div class="bcsend-tab-content" <?php echo ( 'brevo' !== $active_tab ) ? 'style="display:none;"' : 'style="display:block;"'; ?> id="bcsend-tab-brevo">
 			<table class="form-table" role="presentation">
@@ -99,6 +106,12 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 										name="<?php echo esc_attr( Bcsend_Settings::OPTION_NAME ); ?>[replace_brevo_api_key]"
 										value="1" />
 								<?php esc_html_e( 'Replace saved API key', 'beacon-campaign-sender' ); ?>
+							</label><br />
+							<label>
+								<input type="checkbox"
+										name="<?php echo esc_attr( Bcsend_Settings::OPTION_NAME ); ?>[remove_brevo_api_key]"
+										value="1" />
+								<?php esc_html_e( 'Disconnect Brevo: delete the saved key. Contacts and reports already copied stay here.', 'beacon-campaign-sender' ); ?>
 							</label><br />
 						<?php endif; ?>
 						<input type="password"
@@ -179,7 +192,24 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 								value="<?php echo esc_attr( implode( ', ', (array) $settings['default_subscriber_lists'] ) ); ?>"
 								class="regular-text"
 								placeholder="14" />
-						<p class="description"><?php esc_html_e( 'Comma-separated Brevo list IDs used for new subscriber ingestion when a source does not provide an override.', 'beacon-campaign-sender' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Numbers of the lists new subscribers are added to, separated by commas, when a form does not name its own.', 'beacon-campaign-sender' ); ?></p>
+						<?php if ( 'ses' === bcsend_get_email_provider_slug() ) : ?>
+							<?php
+							$bcsend_own_lists = array();
+							foreach ( Bcsend_Contacts::lists() as $bcsend_own_list ) {
+								$bcsend_own_lists[] = $bcsend_own_list['name'] . ' = ' . $bcsend_own_list['id'];
+							}
+							?>
+							<p class="description">
+								<?php
+								/* translators: %s: list names with their numbers */
+								echo esc_html( $bcsend_own_lists ? sprintf( __( 'Your lists: %s', 'beacon-campaign-sender' ), implode( ', ', $bcsend_own_lists ) ) : __( 'You have no lists yet. Make one under Contacts.', 'beacon-campaign-sender' ) );
+								?>
+							</p>
+							<?php if ( empty( $settings['default_subscriber_lists'] ) ) : ?>
+								<div class="notice notice-warning inline"><p><?php esc_html_e( 'No list is chosen. People who sign up are saved as contacts, but are on no list, so they get no newsletter.', 'beacon-campaign-sender' ); ?></p></div>
+							<?php endif; ?>
+						<?php endif; ?>
 						<p class="description">
 							<?php
 							printf(
@@ -256,7 +286,7 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 					<td>
 						<p class="description"><?php esc_html_e( 'For most sites the [bcsend_subscribe_form] shortcode is easiest. To use your own markup, build any form with the class, REST URL, and field names below — the plugin’s script handles submission automatically on every front-end page.', 'beacon-campaign-sender' ); ?></p>
 						<?php
-						$bcsend_subscribe_rest_url = esc_url( rest_url( 'beacon-campaign-sender/v1/subscribe' ) );
+						$bcsend_subscribe_rest_url  = esc_url( rest_url( 'beacon-campaign-sender/v1/subscribe' ) );
 						$bcsend_custom_html_snippet = sprintf(
 							'<form class="bcsend-subscribe-form" data-bcsend-rest-url="%s">' . "\n" .
 							'  <input type="email" name="email" required placeholder="Email address" />' . "\n" .
@@ -289,10 +319,10 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 			<hr style="margin: 30px 0 20px;" />
 			<h3><?php esc_html_e( 'WordPress Email Routing', 'beacon-campaign-sender' ); ?></h3>
 			<p class="description" style="margin-bottom: 15px;">
-				<?php esc_html_e( 'Route all WordPress system emails (password resets, WooCommerce orders, notifications, etc.) through Brevo using the API key above.', 'beacon-campaign-sender' ); ?>
+				<?php esc_html_e( 'Route all WordPress system emails (password resets, WooCommerce orders, notifications, etc.) through the service chosen for website emails on the Email Service tab.', 'beacon-campaign-sender' ); ?>
 			</p>
 			<?php
-			$email_routing_active = ! empty( $settings['smtp_routing_enabled'] ) && ! empty( $settings['brevo_api_key'] );
+			$email_routing_active = ! empty( $settings['smtp_routing_enabled'] ) && bcsend_mail_api( 'site' )->is_configured();
 			?>
 
 			<table class="form-table" role="presentation">
@@ -301,10 +331,10 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 					<td>
 						<?php if ( $email_routing_active ) : ?>
 							<span class="bcsend-status-badge bcsend-status-success"><?php esc_html_e( 'Active', 'beacon-campaign-sender' ); ?></span>
-							<p class="description"><?php esc_html_e( 'Beacon Campaign Sender is currently set to intercept global wp_mail() traffic and route it through Brevo.', 'beacon-campaign-sender' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Beacon Campaign Sender is currently set to intercept global wp_mail() traffic and route it through your email service.', 'beacon-campaign-sender' ); ?></p>
 						<?php else : ?>
 							<span class="bcsend-status-badge bcsend-status-inactive"><?php esc_html_e( 'Inactive', 'beacon-campaign-sender' ); ?></span>
-							<p class="description"><?php esc_html_e( 'Global wp_mail() override is off. Beacon Campaign Sender will not reroute WordPress core or other plugin email until Email Routing is enabled and Brevo is configured.', 'beacon-campaign-sender' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Global wp_mail() override is off. Beacon Campaign Sender will not reroute WordPress core or other plugin email until Email Routing is enabled and an email service is set up.', 'beacon-campaign-sender' ); ?></p>
 						<?php endif; ?>
 					</td>
 				</tr>
@@ -319,13 +349,13 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 									name="<?php echo esc_attr( Bcsend_Settings::OPTION_NAME ); ?>[smtp_routing_enabled]"
 									value="1"
 									<?php checked( $settings['smtp_routing_enabled'], 1 ); ?> />
-							<?php esc_html_e( 'Route all WordPress email through Brevo SMTP', 'beacon-campaign-sender' ); ?>
+							<?php esc_html_e( 'Route all WordPress email through Beacon', 'beacon-campaign-sender' ); ?>
 						</label>
 						<p class="description">
-							<?php esc_html_e( 'When enabled, all emails sent by WordPress core and other plugins via wp_mail() will be delivered via Brevo. This replaces the need for a separate SMTP plugin.', 'beacon-campaign-sender' ); ?>
+							<?php esc_html_e( 'When enabled, all emails sent by WordPress core and other plugins via wp_mail() will be delivered by your email service. This replaces the need for a separate SMTP plugin.', 'beacon-campaign-sender' ); ?>
 						</p>
 						<p class="description">
-							<?php esc_html_e( 'Beacon Campaign Sender attempts Brevo delivery first. Some failure types can fall back to the site’s normal WordPress mail transport, while others are logged as delivery failures.', 'beacon-campaign-sender' ); ?>
+							<?php esc_html_e( 'Beacon Campaign Sender tries your email service first. Some failure types can fall back to the site’s normal WordPress mail transport, while others are logged as delivery failures.', 'beacon-campaign-sender' ); ?>
 						</p>
 						<?php if ( Bcsend_Smtp::is_wp_mail_smtp_active() ) : ?>
 							<p style="color: #d63638; margin-top: 8px;">
@@ -1150,8 +1180,10 @@ $zernio_webhook_diagnostics = get_option( 'bcsend_zernio_webhook_diagnostics', a
 				// Per-recipient sends and provider reports only exist when
 				// Beacon itself sends (Amazon SES); Brevo keeps its own.
 				if ( 'ses' !== bcsend_get_email_provider_slug() ) {
-					unset( $bcsend_retention_fields['retention_sends_days'], $bcsend_retention_fields['retention_events_days'] );
+					unset( $bcsend_retention_fields['retention_sends_days'] );
 				}
+				// Beacon keeps only the time of an open or click, never the IP address or browser.
+				unset( $bcsend_retention_fields['retention_events_days'] );
 				?>
 				<?php foreach ( $bcsend_retention_fields as $bcsend_retention_key => $bcsend_retention_meta ) : ?>
 					<tr>

@@ -697,7 +697,7 @@ class Bcsend_Segment_Engine {
 			)
 		);
 
-		$brevo = new Bcsend_Brevo_API();
+		$brevo = bcsend_mail_api();
 
 		if ( ! $brevo->is_configured() ) {
 			return new WP_Error( 'brevo_not_configured', 'Brevo API is not configured.' );
@@ -796,7 +796,9 @@ class Bcsend_Segment_Engine {
 			);
 		}
 
-		// Push fresh contacts to the list.
+		// Push fresh contacts to the list. Only people who are contacts can be added.
+		$added  = 0;
+		$counts = $brevo instanceof Bcsend_SES_API;
 		if ( ! empty( $fresh_emails ) ) {
 			$batch_size = 150;
 			$batches    = array_chunk( $fresh_emails, $batch_size );
@@ -819,14 +821,16 @@ class Bcsend_Segment_Engine {
 					);
 					return $response;
 				}
+				$added += isset( $response['contacts']['success'] ) ? count( (array) $response['contacts']['success'] ) : 0;
 			}
 		}
+		$synced = $counts ? $added : count( $emails );
 
 		// Update local segment record.
 		$wpdb->update(
 			$table,
 			array(
-				'contact_count' => count( $emails ),
+				'contact_count' => $synced,
 				'last_synced'   => current_time( 'mysql', true ),
 			),
 			array( 'id' => $segment_id ),
@@ -840,7 +844,7 @@ class Bcsend_Segment_Engine {
 			wp_json_encode(
 				array(
 					'segment_id'   => $segment_id,
-					'synced_count' => count( $emails ),
+					'synced_count' => $synced,
 					'list_id'      => $list_id,
 					'status'       => 'success',
 				)
@@ -848,7 +852,7 @@ class Bcsend_Segment_Engine {
 		);
 
 		return array(
-			'synced_count' => count( $emails ),
+			'synced_count' => $synced,
 			'list_id'      => $list_id,
 		);
 	}
@@ -925,7 +929,7 @@ class Bcsend_Segment_Engine {
 	public static function sync_from_brevo() {
 		global $wpdb;
 
-		$brevo = new Bcsend_Brevo_API();
+		$brevo = bcsend_mail_api();
 		if ( ! $brevo->is_configured() ) {
 			return array();
 		}
@@ -938,6 +942,11 @@ class Bcsend_Segment_Engine {
 				wp_json_encode( array( 'error' => $lists->get_error_message() ) ),
 				'error'
 			);
+			return array();
+		}
+
+		// No lists here yet (contacts not copied from Brevo): that must not delete the audiences.
+		if ( empty( $lists ) ) {
 			return array();
 		}
 

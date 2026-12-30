@@ -34,23 +34,19 @@ $status_labels = array(
 	'error'   => __( 'Error', 'beacon-campaign-sender' ),
 );
 
-$type_colors = array(
-	'api_call'   => '#2196f3',
-	'push'       => '#9c27b0',
-	'generation' => '#ff9800',
-	'error'      => '#f44336',
-);
-
-$status_colors = array(
-	'success' => '#4caf50',
-	'error'   => '#f44336',
+$status_badges = array(
+	'success' => 'sent',
+	'info'    => 'sent',
+	'warning' => 'queued',
+	'error'   => 'failed',
 );
 ?>
 <div class="wrap bcsend-wrap bcsend-logs-wrap">
+	<hr class="wp-header-end" />
 	<div class="bcsend-page-header">
 		<div class="bcsend-page-title-group">
 			<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Diagnostics', 'beacon-campaign-sender' ); ?></span>
-			<h1><?php esc_html_e( 'Beacon Campaign Sender Logs', 'beacon-campaign-sender' ); ?></h1>
+			<h1><?php esc_html_e( 'Logs', 'beacon-campaign-sender' ); ?></h1>
 			<p class="bcsend-page-lede"><?php esc_html_e( 'Filter operational activity quickly, inspect payloads when something looks off, and keep the log stream readable instead of overwhelming.', 'beacon-campaign-sender' ); ?></p>
 		</div>
 		<div class="bcsend-page-actions">
@@ -111,8 +107,6 @@ $status_colors = array(
 					$log_status    = isset( $log->status ) ? $log->status : '';
 					$log_message   = isset( $log->message ) ? $log->message : '';
 					$log_payload   = isset( $log->payload ) ? $log->payload : '';
-					$type_color    = isset( $type_colors[ $log_type ] ) ? $type_colors[ $log_type ] : '#9e9e9e';
-					$status_color  = isset( $status_colors[ $log_status ] ) ? $status_colors[ $log_status ] : '#9e9e9e';
 					$truncated_msg = mb_strimwidth( $log_message, 0, 120, '...' );
 					$row_id        = 'bcsend-log-row-' . (int) $log->id;
 					?>
@@ -125,12 +119,12 @@ $status_colors = array(
 							?>
 						</td>
 						<td class="bcsend-col-type">
-							<span class="bcsend-status-badge" style="background-color: <?php echo esc_attr( $type_color ); ?>;">
+							<span class="bcsend-badge bcsend-badge-draft bcsend-badge-code">
 								<?php echo esc_html( isset( $type_labels[ $log_type ] ) ? $type_labels[ $log_type ] : $log_type ); ?>
 							</span>
 						</td>
 						<td class="bcsend-col-status">
-							<span class="bcsend-status-badge" style="background-color: <?php echo esc_attr( $status_color ); ?>;">
+							<span class="bcsend-badge bcsend-badge-<?php echo esc_attr( isset( $status_badges[ $log_status ] ) ? $status_badges[ $log_status ] : 'draft' ); ?>">
 								<?php echo esc_html( ucfirst( $log_status ) ); ?>
 							</span>
 						</td>

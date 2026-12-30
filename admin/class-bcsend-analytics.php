@@ -94,7 +94,7 @@ class Bcsend_Analytics {
 			)
 		);
 
-		$brevo             = new Bcsend_Brevo_API();
+		$brevo             = bcsend_mail_api();
 		$open_rates        = array();
 		$click_rates       = array();
 		$top_campaigns     = array();

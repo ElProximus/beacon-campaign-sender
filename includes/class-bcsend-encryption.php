@@ -39,6 +39,8 @@ class Bcsend_Encryption {
 		'firebase_service_account_json',
 		'zernio_api_key',
 		'zernio_webhook_secret',
+		'ses_access_key',
+		'ses_secret_key',
 	);
 
 	/**

@@ -75,6 +75,9 @@ class Bcsend_Deactivator {
 		wp_unschedule_hook( 'bcsend_run_ai_job' ); // Same: single events are scheduled with the job ID argument.
 		wp_unschedule_hook( 'bcsend_recover_openai_job' ); // Events carry args; wp_clear_scheduled_hook() with no args matches nothing.
 
+		wp_clear_scheduled_hook( 'bcsend_probe_loopback_tls' );
+		Bcsend_Mailings::pause_all();
+
 		// Flush rewrite rules.
 		flush_rewrite_rules();
 	}

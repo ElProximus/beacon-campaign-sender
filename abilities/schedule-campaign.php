@@ -181,7 +181,7 @@ function bcsend_ability_schedule_campaign( $input = array() ) {
 	$brevo_campaign_id = ! empty( $campaign->brevo_campaign_id ) ? (int) $campaign->brevo_campaign_id : 0;
 
 	if ( ! empty( $campaign->send_email ) && ! empty( $campaign->segment_id ) ) {
-		$brevo = new Bcsend_Brevo_API();
+		$brevo = bcsend_mail_api();
 
 		if ( $brevo->is_configured() ) {
 			$segment = Bcsend_Segment_Engine::get_segment( $campaign->segment_id );

@@ -108,10 +108,10 @@ add_action(
  * @return array|WP_Error List data or WP_Error.
  */
 function bcsend_ability_list_brevo_lists( $input = array() ) {
-	$brevo = new Bcsend_Brevo_API();
+	$brevo = bcsend_mail_api();
 
 	if ( ! $brevo->is_configured() ) {
-		return new WP_Error( 'not_configured', 'Brevo API key is not configured. Set it in Beacon Campaign Sender > Settings.' );
+		return new WP_Error( 'not_configured', 'The email service is not configured. Set it up in Beacon Campaign Sender > Settings.' );
 	}
 
 	$limit  = isset( $input['limit'] ) ? min( absint( $input['limit'] ), 50 ) : 50;

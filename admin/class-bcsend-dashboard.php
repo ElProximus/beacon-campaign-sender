@@ -105,7 +105,7 @@ class Bcsend_Dashboard {
 		}
 
 		// Fetch stats from Brevo for each campaign.
-		$brevo      = new Bcsend_Brevo_API();
+		$brevo      = bcsend_mail_api();
 		$stats_data = array();
 
 		foreach ( $campaigns as &$campaign ) {

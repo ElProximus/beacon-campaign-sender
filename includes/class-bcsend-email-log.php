@@ -141,6 +141,36 @@ class Bcsend_Email_Log {
 	}
 
 	/**
+	 * Change where a logged email stands.
+	 *
+	 * @param int   $id   Email log ID.
+	 * @param array $data Columns to change.
+	 * @return void
+	 */
+	public static function update( $id, $data ) {
+		global $wpdb;
+
+		if ( $id ) {
+			$wpdb->update( $wpdb->prefix . self::TABLE, $data, array( 'id' => (int) $id ) );
+		}
+	}
+
+	/**
+	 * Statuses in plain words.
+	 *
+	 * @return array
+	 */
+	public static function statuses() {
+		return array(
+			'sent'               => __( 'Sent', 'beacon-campaign-sender' ),
+			'fallback_sent'      => __( 'Sent by web host', 'beacon-campaign-sender' ),
+			'waiting'            => __( 'Waiting', 'beacon-campaign-sender' ),
+			'failed'             => __( 'Not sent', 'beacon-campaign-sender' ),
+			'fallback_attempted' => __( 'Handed to web host', 'beacon-campaign-sender' ),
+		);
+	}
+
+	/**
 	 * Retrieve a single email log row.
 	 *
 	 * @param int $id Email log ID.
@@ -199,8 +229,7 @@ class Bcsend_Email_Log {
 		$where_parts = array( '1=1' );
 		$params      = array();
 
-		$valid_statuses = array( 'sent', 'failed', 'fallback_attempted' );
-		if ( 'all' !== $status && in_array( $status, $valid_statuses, true ) ) {
+		if ( 'all' !== $status && array_key_exists( $status, self::statuses() ) ) {
 			$where_parts[] = 'status = %s';
 			$params[]      = $status;
 		}
@@ -256,7 +285,7 @@ class Bcsend_Email_Log {
 		$cutoff = gmdate( 'Y-m-d H:i:s', strtotime( "-{$days} days" ) );
 
 		$deleted = $wpdb->query(
-			$wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", $cutoff )
+			$wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s AND status <> 'waiting'", $cutoff )
 		);
 
 		return $deleted ? (int) $deleted : 0;

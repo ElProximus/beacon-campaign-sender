@@ -255,7 +255,8 @@
             var deliveries = [];
 
             $.each(pushPerCampaign, function(i, row) {
-                labels.push(row.name || row.campaign || '');
+                var name = String(row.name || row.campaign || '');
+                labels.push(name.length > 24 ? name.slice(0, 22) + '…' : name);
                 deliveries.push(parseInt(row.count || row.delivered || 0, 10));
             });
 

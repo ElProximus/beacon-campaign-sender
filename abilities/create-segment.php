@@ -119,7 +119,7 @@ function bcsend_ability_create_segment( $input = array() ) {
 	// For brevo_list segments, fetch the subscriber count from Brevo.
 	$contact_count = 0;
 	if ( 'brevo_list' === $type && $brevo_list ) {
-		$brevo = new Bcsend_Brevo_API();
+		$brevo = bcsend_mail_api();
 		if ( $brevo->is_configured() ) {
 			$list_data = $brevo->get_list( $brevo_list );
 			if ( ! is_wp_error( $list_data ) ) {

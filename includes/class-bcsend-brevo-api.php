@@ -95,6 +95,18 @@ class Bcsend_Brevo_API {
 	}
 
 	/**
+	 * Read any Brevo endpoint (used by the import).
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $endpoint Endpoint with query string.
+	 * @return array|WP_Error
+	 */
+	public function read( $endpoint ) {
+		return $this->request( 'GET', $endpoint );
+	}
+
+	/**
 	 * Send a transactional email via Brevo.
 	 *
 	 * @since 2.5.0
@@ -618,6 +630,11 @@ class Bcsend_Brevo_API {
 	 * @return array|WP_Error Campaign statistics array or WP_Error.
 	 */
 	public function get_campaign_stats( $brevo_campaign_id ) {
+		// Sent by Beacon itself, before the site went back to Brevo.
+		if ( (int) $brevo_campaign_id >= Bcsend_Mailings::FIRST_ID ) {
+			return (array) Bcsend_Mailings::stats( (int) $brevo_campaign_id );
+		}
+
 		$endpoint = sprintf( 'emailCampaigns/%d', (int) $brevo_campaign_id );
 		$response = $this->request( 'GET', $endpoint );
 

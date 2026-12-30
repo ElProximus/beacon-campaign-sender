@@ -101,6 +101,10 @@
     .bcsend-charts-row {
         flex-direction: column;
     }
+
+    .bcsend-charts-row .bcsend-chart-container {
+        flex: 0 0 auto;
+    }
 }
 
 /* ============================================================

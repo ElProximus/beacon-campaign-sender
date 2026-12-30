@@ -17,6 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 $list_url = add_query_arg( array( 'page' => 'bcsend-push' ), admin_url( 'admin.php' ) );
 ?>
 <div class="wrap bcsend-wrap bcsend-push-compose-wrap">
+	<hr class="wp-header-end" />
 	<div class="bcsend-page-header">
 		<div class="bcsend-page-title-group">
 			<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Compose', 'beacon-campaign-sender' ); ?></span>

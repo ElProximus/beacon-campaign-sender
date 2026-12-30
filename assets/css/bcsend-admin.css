@@ -2262,3 +2262,98 @@ body.bcsend-focus-mode .bcsend-card-recent-campaigns table {
 .bcsend-postmaster .description {
     flex: 1 1 260px;
 }
+
+/* ============================================================
+   Same look on every Beacon page
+   ============================================================ */
+
+.bcsend-wrap .button,
+.bcsend-wrap .button-primary {
+    border-radius: 999px;
+}
+
+.bcsend-wrap .button .dashicons {
+    width: 18px;
+    height: 18px;
+    margin-right: 4px;
+    font-size: 18px;
+    line-height: 18px;
+    vertical-align: middle;
+}
+
+.bcsend-quick-actions .button .dashicons {
+    margin: 0;
+    align-self: center;
+}
+
+.bcsend-wrap h2 {
+    font-weight: 600;
+}
+
+.bcsend-wrap table.widefat thead th {
+    font-weight: 600;
+}
+
+.bcsend-badge-code {
+    text-transform: none;
+}
+
+.bcsend-badge-pending {
+    background: #fcf0d4;
+    color: #996800;
+}
+
+.bcsend-badge-processing {
+    background: #fef3cd;
+    color: #856404;
+}
+
+.bcsend-badge-expired {
+    background: #dcdcde;
+    color: #50575e;
+}
+
+/* Filters sit together on the left, the count on the right. */
+.bcsend-logs-filter-bar {
+    justify-content: flex-start;
+}
+
+.bcsend-logs-filter-bar > :last-child:not(:only-child):not(.button) {
+    margin-left: auto;
+}
+
+.bcsend-test-section > table.widefat {
+    margin-bottom: 20px;
+}
+
+.bcsend-bulk-actions,
+.bcsend-queue-wrap .bcsend-queue-table {
+    margin-top: 10px;
+}
+
+@media screen and (max-width: 782px) {
+    .bcsend-logs-filter-bar > :last-child:not(:only-child):not(.button) {
+        margin-left: 0;
+    }
+
+    /* Wide tables scroll sideways instead of squeezing every word. */
+    .bcsend-wrap table.widefat {
+        display: block;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .bcsend-wrap table.widefat th,
+    .bcsend-wrap table.widefat td {
+        min-width: 110px;
+    }
+
+    .bcsend-wrap table.widefat th:first-child:not(.check-column),
+    .bcsend-wrap table.widefat td:first-child:not(.check-column) {
+        min-width: 170px;
+    }
+
+    .bcsend-wrap table.widefat .check-column {
+        min-width: 0;
+    }
+}

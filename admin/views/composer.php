@@ -77,6 +77,7 @@ if ( ! empty( $social_posts ) ) {
 }
 ?>
 <div class="wrap bcsend-wrap bcsend-composer-wrap">
+	<hr class="wp-header-end" />
 	<div class="bcsend-page-header">
 		<div class="bcsend-page-title-group">
 			<span class="bcsend-page-eyebrow"><?php echo $is_editing ? esc_html__( 'Campaign Editor', 'beacon-campaign-sender' ) : esc_html__( 'Campaign Builder', 'beacon-campaign-sender' ); ?></span>
@@ -739,7 +740,7 @@ if ( ! empty( $social_posts ) ) {
 		<div id="bcsend-presend-notes" class="bcsend-presend-notes" aria-live="polite" hidden></div>
 		<div class="bcsend-bottom-bar-inner">
 			<span id="bcsend-save-status" class="bcsend-inline-status"></span>
-			<button type="button" class="button" id="bcsend-send-test-email" title="<?php esc_attr_e( 'Send a test email to yourself via Brevo', 'beacon-campaign-sender' ); ?>">
+			<button type="button" class="button" id="bcsend-send-test-email" title="<?php esc_attr_e( 'Send a test email to yourself', 'beacon-campaign-sender' ); ?>">
 				<?php esc_html_e( 'Send Test Email', 'beacon-campaign-sender' ); ?>
 			</button>
 			<button type="button" class="button" id="bcsend-save-as-template" title="<?php esc_attr_e( 'Save the current email HTML as a reusable template', 'beacon-campaign-sender' ); ?>">

@@ -27,6 +27,7 @@ $query_types = array(
 );
 ?>
 <div class="wrap bcsend-wrap bcsend-audiences-wrap">
+	<hr class="wp-header-end" />
 	<div class="bcsend-page-header">
 		<div class="bcsend-page-title-group">
 			<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Audience Builder', 'beacon-campaign-sender' ); ?></span>
@@ -45,7 +46,7 @@ $query_types = array(
 			<div class="bcsend-section-header-actions">
 				<button type="button" class="button" id="bcsend-sync-brevo-lists">
 					<span class="dashicons dashicons-update"></span>
-					<?php esc_html_e( 'Sync Brevo Lists', 'beacon-campaign-sender' ); ?>
+					<?php 'ses' === bcsend_get_email_provider_slug() ? esc_html_e( 'Sync Lists', 'beacon-campaign-sender' ) : esc_html_e( 'Sync Brevo Lists', 'beacon-campaign-sender' ); ?>
 				</button>
 				<span id="bcsend-sync-all-status" class="bcsend-inline-status"></span>
 			</div>
@@ -70,7 +71,7 @@ $query_types = array(
 								<span class="bcsend-query-type-badge">
 									<?php
 									if ( 'brevo_list' === $segment->type ) {
-										esc_html_e( 'Brevo List', 'beacon-campaign-sender' );
+										'ses' === bcsend_get_email_provider_slug() ? esc_html_e( 'Contact List', 'beacon-campaign-sender' ) : esc_html_e( 'Brevo List', 'beacon-campaign-sender' );
 									} else {
 										$type_key = isset( $segment->query_type ) ? $segment->query_type : '';
 										echo esc_html( isset( $query_types[ $type_key ] ) ? $query_types[ $type_key ] : $type_key );

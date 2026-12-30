@@ -135,12 +135,12 @@ add_action(
  * @return array|WP_Error
  */
 function bcsend_ability_update_contact( $input = array() ) {
-	$brevo = new Bcsend_Brevo_API();
+	$brevo = bcsend_mail_api();
 
 	if ( ! $brevo->is_configured() ) {
 		return new WP_Error(
 			'not_configured',
-			'Brevo API key is not configured. Set it in Beacon Campaign Sender > Settings.'
+			'The email service is not configured. Set it up in Beacon Campaign Sender > Settings.'
 		);
 	}
 
@@ -207,6 +207,16 @@ function bcsend_ability_update_contact( $input = array() ) {
 	$current_contact = $brevo->get_contact( $email );
 	if ( is_wp_error( $current_contact ) ) {
 		return $current_contact;
+	}
+
+	// Lifting an unsubscribe needs more than the right to write newsletters.
+	if ( false === $requested_email_blacklisted && ! empty( $current_contact['emailBlacklisted'] ) ) {
+		if ( ! current_user_can( 'manage_bcsend' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown -- Plugin capability registered in Bcsend_Activator.
+			return new WP_Error( 'not_allowed', 'This person unsubscribed or was blocked. Only a site manager can allow newsletters again.' );
+		}
+		if ( 'spam_complaint' === ( Bcsend_Contacts::suppressed( array( $email ) )[ $email ] ?? '' ) ) {
+			return new WP_Error( 'spam_complaint', 'This person reported an email as spam. That block can only be lifted by hand under Beacon > Contacts.' );
+		}
 	}
 
 	$current_attributes = isset( $current_contact['attributes'] ) && is_array( $current_contact['attributes'] )

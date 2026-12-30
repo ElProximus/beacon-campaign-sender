@@ -26,11 +26,19 @@ $paged       = isset( $paged ) ? (int) $paged : 1;
 $can_manage         = current_user_can( 'manage_bcsend' );
 $base_url           = admin_url( 'admin.php?page=bcsend-email-log' );
 $full_email_logging = Bcsend_Email_Log::is_full_logging_enabled();
+$waiting            = Bcsend_Mail_Outbox::waiting();
 
 if ( 'detail' === $view_mode ) :
 	?>
 	<div class="wrap bcsend-wrap bcsend-email-log-wrap">
-		<h1><?php esc_html_e( 'Beacon Campaign Sender Email Log', 'beacon-campaign-sender' ); ?></h1>
+		<hr class="wp-header-end" />
+		<div class="bcsend-page-header">
+			<div class="bcsend-page-title-group">
+				<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Delivery', 'beacon-campaign-sender' ); ?></span>
+				<h1><?php esc_html_e( 'Email Log', 'beacon-campaign-sender' ); ?></h1>
+				<p class="bcsend-page-lede"><?php esc_html_e( 'Every email this website sends to one person: receipts, shipping updates, password resets. See what was sent, what is waiting, and send it again.', 'beacon-campaign-sender' ); ?></p>
+			</div>
+		</div>
 		<p><a href="<?php echo esc_url( $base_url ); ?>">&larr; <?php esc_html_e( 'Back to Email Log', 'beacon-campaign-sender' ); ?></a></p>
 
 		<?php if ( ! $email ) : ?>
@@ -61,9 +69,9 @@ if ( 'detail' === $view_mode ) :
 							<tr><th scope="row"><?php esc_html_e( 'To', 'beacon-campaign-sender' ); ?></th><td><?php echo esc_html( $email->to_email ); ?></td></tr>
 							<tr><th scope="row"><?php esc_html_e( 'CC', 'beacon-campaign-sender' ); ?></th><td><?php echo esc_html( $full_email_logging && ! empty( $cc_list ) ? wp_json_encode( $cc_list ) : '—' ); ?></td></tr>
 							<tr><th scope="row"><?php esc_html_e( 'BCC', 'beacon-campaign-sender' ); ?></th><td><?php echo esc_html( $full_email_logging && ! empty( $bcc_list ) ? wp_json_encode( $bcc_list ) : '—' ); ?></td></tr>
-							<tr><th scope="row"><?php esc_html_e( 'Status', 'beacon-campaign-sender' ); ?></th><td><span class="bcsend-badge <?php echo esc_attr( 'fallback_attempted' === $email->status ? 'bcsend-badge-fallback' : ( 'failed' === $email->status ? 'bcsend-badge-failed' : 'bcsend-badge-sent' ) ); ?>"><?php echo esc_html( $email->status ); ?></span></td></tr>
+							<tr><th scope="row"><?php esc_html_e( 'Status', 'beacon-campaign-sender' ); ?></th><td><?php Bcsend_Mail_Alert::render_status( $email, isset( $waiting[ (int) $email->id ] ) ? $waiting[ (int) $email->id ] : null ); ?></td></tr>
 							<tr><th scope="row"><?php esc_html_e( 'Date', 'beacon-campaign-sender' ); ?></th><td><?php echo esc_html( $email->created_at ); ?></td></tr>
-							<tr><th scope="row"><?php esc_html_e( 'Brevo Message ID', 'beacon-campaign-sender' ); ?></th><td><?php echo esc_html( ! empty( $email->brevo_message_id ) ? $email->brevo_message_id : '—' ); ?></td></tr>
+							<tr><th scope="row"><?php esc_html_e( 'Message ID', 'beacon-campaign-sender' ); ?></th><td><?php echo esc_html( ! empty( $email->brevo_message_id ) ? $email->brevo_message_id : '—' ); ?></td></tr>
 							<tr><th scope="row"><?php esc_html_e( 'Error', 'beacon-campaign-sender' ); ?></th><td><?php echo esc_html( ! empty( $email->error_message ) ? $email->error_message : '—' ); ?></td></tr>
 							<?php if ( ! empty( $original_url ) ) : ?>
 								<tr><th scope="row"><?php esc_html_e( 'Resent From', 'beacon-campaign-sender' ); ?></th><td><a href="<?php echo esc_url( $original_url ); ?>"><?php echo esc_html( '#' . (int) $email->resent_from_log_id ); ?></a></td></tr>
@@ -110,17 +118,30 @@ if ( 'detail' === $view_mode ) :
 	</div>
 <?php else : ?>
 	<?php
-	$status_options = array(
-		'all'                => __( 'All Statuses', 'beacon-campaign-sender' ),
-		'sent'               => __( 'Sent', 'beacon-campaign-sender' ),
-		'failed'             => __( 'Failed', 'beacon-campaign-sender' ),
-		'fallback_attempted' => __( 'Fallback Attempted', 'beacon-campaign-sender' ),
-	);
+	$status_options = array( 'all' => __( 'All Statuses', 'beacon-campaign-sender' ) ) + Bcsend_Email_Log::statuses();
 	?>
 	<div class="wrap bcsend-wrap bcsend-email-log-wrap">
-		<h1><?php esc_html_e( 'Beacon Campaign Sender Email Log', 'beacon-campaign-sender' ); ?></h1>
+		<hr class="wp-header-end" />
+		<div class="bcsend-page-header">
+			<div class="bcsend-page-title-group">
+				<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Delivery', 'beacon-campaign-sender' ); ?></span>
+				<h1><?php esc_html_e( 'Email Log', 'beacon-campaign-sender' ); ?></h1>
+				<p class="bcsend-page-lede"><?php esc_html_e( 'Every email this website sends to one person: receipts, shipping updates, password resets. See what was sent, what is waiting, and send it again.', 'beacon-campaign-sender' ); ?></p>
+			</div>
+		</div>
 
-		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="bcsend-email-log-filters">
+		<?php Bcsend_Mail_Alert::render_note(); ?>
+		<?php if ( $can_manage && count( $waiting ) > 1 ) : ?>
+			<p>
+				<?php
+				/* translators: %d: number of emails */
+				echo esc_html( sprintf( __( '%d emails are waiting to be sent.', 'beacon-campaign-sender' ), count( $waiting ) ) ) . ' ';
+				Bcsend_Mail_Alert::button( 0, 'send', __( 'Send All Now', 'beacon-campaign-sender' ) );
+				?>
+			</p>
+		<?php endif; ?>
+
+		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="bcsend-logs-filter-bar bcsend-email-log-filters">
 			<input type="hidden" name="page" value="bcsend-email-log" />
 			<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search recipient or subject', 'beacon-campaign-sender' ); ?>" />
 			<select name="status">
@@ -153,7 +174,7 @@ if ( 'detail' === $view_mode ) :
 				<?php if ( ! empty( $emails ) ) : ?>
 					<?php foreach ( $emails as $row ) : ?>
 						<?php
-						$detail_url   = add_query_arg(
+						$detail_url = add_query_arg(
 							array(
 								'page'     => 'bcsend-email-log',
 								'action'   => 'detail',
@@ -161,16 +182,21 @@ if ( 'detail' === $view_mode ) :
 							),
 							admin_url( 'admin.php' )
 						);
-						$status_class = 'fallback_attempted' === $row->status ? 'bcsend-badge-fallback' : ( 'failed' === $row->status ? 'bcsend-badge-failed' : 'bcsend-badge-sent' );
+						$in_line    = isset( $waiting[ (int) $row->id ] ) ? $waiting[ (int) $row->id ] : null;
 						?>
 						<tr>
 							<td><?php echo esc_html( $row->created_at ); ?></td>
 							<td><?php echo esc_html( mb_strimwidth( (string) $row->to_email, 0, 50, '...' ) ); ?></td>
 							<td><?php echo esc_html( mb_strimwidth( (string) $row->subject, 0, 60, '...' ) ); ?></td>
-							<td><span class="bcsend-badge <?php echo esc_attr( $status_class ); ?>"><?php echo esc_html( $row->status ); ?></span></td>
-							<td class="bcsend-table-actions">
+							<td><?php Bcsend_Mail_Alert::render_status( $row, $in_line ); ?></td>
+							<td class="bcsend-table-actions" style="white-space:normal;flex-wrap:wrap;">
 								<a href="<?php echo esc_url( $detail_url ); ?>" class="button button-small"><?php esc_html_e( 'View', 'beacon-campaign-sender' ); ?></a>
-								<?php if ( $can_manage && Bcsend_Email_Log::supports_resend( $row ) ) : ?>
+								<?php
+								if ( $can_manage && $in_line ) :
+									Bcsend_Mail_Alert::button( $in_line['id'], 'send', __( 'Send Now', 'beacon-campaign-sender' ) );
+									Bcsend_Mail_Alert::button( $in_line['id'], 'remove', __( 'Stop Trying', 'beacon-campaign-sender' ) );
+								elseif ( $can_manage && Bcsend_Email_Log::supports_resend( $row ) ) :
+									?>
 									<button type="button" class="button button-small bcsend-email-resend" data-id="<?php echo esc_attr( $row->id ); ?>"><?php esc_html_e( 'Resend', 'beacon-campaign-sender' ); ?></button>
 								<?php elseif ( $can_manage ) : ?>
 									<button type="button" class="button button-small" disabled><?php esc_html_e( 'Resend unavailable', 'beacon-campaign-sender' ); ?></button>

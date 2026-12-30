@@ -44,6 +44,7 @@ $status_colors = array(
 );
 ?>
 <div class="wrap bcsend-wrap bcsend-queue-wrap">
+	<hr class="wp-header-end" />
 	<div class="bcsend-page-header">
 		<div class="bcsend-page-title-group">
 			<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Scheduling', 'beacon-campaign-sender' ); ?></span>
@@ -112,8 +113,12 @@ $status_colors = array(
 						<?php foreach ( $campaigns as $campaign ) : ?>
 							<?php
 							$campaign_status = isset( $campaign->status ) ? $campaign->status : 'draft';
-							$badge_color     = isset( $status_colors[ $campaign_status ] ) ? $status_colors[ $campaign_status ] : '#9e9e9e';
 							$is_draft        = ( 'draft' === $campaign_status );
+							$progress        = 'sent' === $campaign_status ? Bcsend_Mailings::progress( isset( $campaign->brevo_campaign_id ) ? (int) $campaign->brevo_campaign_id : 0 ) : '';
+							if ( '' !== $progress ) {
+								$campaign_status        = 'sending';
+								$campaign->email_status = 'sending';
+							}
 							?>
 							<tr class="bcsend-queue-row" data-campaign-id="<?php echo esc_attr( $campaign->id ); ?>">
 								<td class="check-column">
@@ -141,7 +146,7 @@ $status_colors = array(
 									?>
 								</td>
 								<td>
-									<span class="bcsend-status-badge" style="background-color: <?php echo esc_attr( $badge_color ); ?>;">
+									<span class="bcsend-badge bcsend-badge-<?php echo esc_attr( $campaign_status ); ?>">
 										<?php echo esc_html( ucfirst( $campaign_status ) ); ?>
 									</span>
 									<?php
@@ -166,6 +171,12 @@ $status_colors = array(
 											</span>
 										<?php endforeach; ?>
 									</div>
+									<?php if ( '' !== $progress ) : ?>
+										<p class="description"><?php echo esc_html( $progress ); ?></p>
+									<?php endif; ?>
+									<?php if ( ! empty( $campaign->last_error ) && ( in_array( $campaign_status, array( 'failed', 'partial' ), true ) || (int) $campaign->brevo_campaign_id >= Bcsend_Mailings::FIRST_ID ) ) : ?>
+										<p class="description"><?php echo esc_html( $campaign->last_error ); ?></p>
+									<?php endif; ?>
 								</td>
 								<td>
 									<?php
@@ -186,6 +197,13 @@ $status_colors = array(
 									?>
 								</td>
 								<td class="bcsend-queue-actions">
+									<?php if ( '' !== $progress ) : ?>
+										<button type="button"
+												class="button button-small bcsend-stop-sending"
+												data-campaign-id="<?php echo esc_attr( $campaign->id ); ?>">
+											<?php esc_html_e( 'Stop Sending', 'beacon-campaign-sender' ); ?>
+										</button>
+									<?php endif; ?>
 									<?php if ( in_array( $campaign_status, array( 'scheduled', 'approved', 'failed' ), true ) ) : ?>
 										<button type="button"
 												class="button button-small button-primary bcsend-send-now"

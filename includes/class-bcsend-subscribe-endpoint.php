@@ -16,6 +16,52 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Bcsend_Subscribe_Endpoint {
 
 	/**
+	 * Sign-ups accepted per hour from everybody together, so a robot with many
+	 * addresses cannot fill the list.
+	 */
+	const MAX_PER_HOUR = 200;
+
+	/**
+	 * Whether this visit came through a proxy that Beacon does not know.
+	 *
+	 * @var bool
+	 */
+	private static $behind_proxy = false;
+
+	/**
+	 * Counter for MAX_PER_HOUR.
+	 */
+	const ALL_TRANSIENT = 'bcsend_subscribe_rate_all';
+
+	/**
+	 * Cloudflare's own addresses.
+	 */
+	const CLOUDFLARE = array(
+		'173.245.48.0/20',
+		'103.21.244.0/22',
+		'103.22.200.0/22',
+		'103.31.4.0/22',
+		'141.101.64.0/18',
+		'108.162.192.0/18',
+		'190.93.240.0/20',
+		'188.114.96.0/20',
+		'197.234.240.0/22',
+		'198.41.128.0/17',
+		'162.158.0.0/15',
+		'104.16.0.0/13',
+		'104.24.0.0/14',
+		'172.64.0.0/13',
+		'131.0.72.0/22',
+		'2400:cb00::/32',
+		'2606:4700::/32',
+		'2803:f800::/32',
+		'2405:b500::/32',
+		'2405:8100::/32',
+		'2a06:98c0::/29',
+		'2c0f:f248::/32',
+	);
+
+	/**
 	 * Initialize frontend hooks.
 	 *
 	 * @return void
@@ -106,7 +152,7 @@ class Bcsend_Subscribe_Endpoint {
 			);
 		}
 
-		$brevo = new Bcsend_Brevo_API();
+		$brevo = bcsend_mail_api();
 		if ( ! $brevo->is_configured() ) {
 			return new WP_REST_Response(
 				array(
@@ -156,6 +202,27 @@ class Bcsend_Subscribe_Endpoint {
 		}
 
 		self::increment_rate_limit( $ip );
+
+		if ( 'confirm_email' === $result['status'] ) {
+			return new WP_REST_Response(
+				array(
+					'success' => true,
+					'message' => __( 'Almost done! We sent you an email. Please open the link in it to confirm that you want our newsletter.', 'beacon-campaign-sender' ),
+					'status'  => 'confirm_email',
+				),
+				200
+			);
+		}
+
+		if ( 'blocked' === $result['status'] ) {
+			return new WP_REST_Response(
+				array(
+					'success' => false,
+					'message' => __( 'We cannot send our newsletter to this address. Please use another address, or write to us.', 'beacon-campaign-sender' ),
+				),
+				400
+			);
+		}
 
 		return new WP_REST_Response(
 			array(
@@ -208,8 +275,8 @@ class Bcsend_Subscribe_Endpoint {
 			$style_class .= ' ' . implode( ' ', $extra_classes );
 		}
 
-		$rest_url     = esc_url( rest_url( 'beacon-campaign-sender/v1/subscribe' ) );
-		$list_ids     = self::sanitize_list_ids( $atts['list_ids'] );
+		$rest_url = esc_url( rest_url( 'beacon-campaign-sender/v1/subscribe' ) );
+		$list_ids = self::sanitize_list_ids( $atts['list_ids'] );
 		self::enqueue_shortcode_assets();
 
 		ob_start();
@@ -425,12 +492,58 @@ class Bcsend_Subscribe_Endpoint {
 	 * @return string
 	 */
 	private static function get_client_ip() {
-		if ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
-			$forwarded = explode( ',', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) );
-			return sanitize_text_field( trim( $forwarded[0] ) );
+		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+
+		self::$behind_proxy = false;
+
+		// Behind a load balancer on the site's own network every visitor has the same address. The last entry is the one that balancer added itself.
+		$forwarded = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? explode( ',', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) ) : array();
+		$forwarded = trim( (string) end( $forwarded ) );
+		if ( filter_var( $forwarded, FILTER_VALIDATE_IP ) && filter_var( $ip, FILTER_VALIDATE_IP ) && ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+			$ip = $forwarded;
+		} elseif ( '' !== $forwarded ) {
+			// Some other proxy: many visitors may share this address.
+			self::$behind_proxy = true;
 		}
 
-		return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		// Anyone can send this header, so it only counts when Cloudflare itself is calling.
+		$visitor = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) : '';
+		if ( filter_var( $visitor, FILTER_VALIDATE_IP ) && self::is_cloudflare( $ip ) ) {
+			$ip                 = $visitor;
+			self::$behind_proxy = false;
+		}
+
+		/**
+		 * Filters the visitor's address used to limit sign-ups, for sites behind another proxy.
+		 *
+		 * @param string $ip Address.
+		 */
+		return (string) apply_filters( 'bcsend_client_ip', $ip );
+	}
+
+	/**
+	 * Whether an address belongs to Cloudflare (cloudflare.com/ips).
+	 *
+	 * @param string $ip Address.
+	 * @return bool
+	 */
+	private static function is_cloudflare( $ip ) {
+		$address = filter_var( $ip, FILTER_VALIDATE_IP ) ? inet_pton( $ip ) : '';
+		foreach ( self::CLOUDFLARE as $range ) {
+			list( $start, $bits ) = explode( '/', $range );
+			$start                = inet_pton( $start );
+			$bytes                = intdiv( (int) $bits, 8 );
+			$mask                 = 0xFF << ( 8 - (int) $bits % 8 ) & 0xFF;
+			if (
+				strlen( $address ) === strlen( $start )
+				&& substr( $address, 0, $bytes ) === substr( $start, 0, $bytes )
+				&& ( ! $mask || ( ord( $address[ $bytes ] ) & $mask ) === ( ord( $start[ $bytes ] ) & $mask ) )
+			) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -440,7 +553,11 @@ class Bcsend_Subscribe_Endpoint {
 	 * @return string
 	 */
 	private static function rate_limit_key( $ip ) {
-		return 'bcsend_subscribe_rate_' . md5( (string) $ip );
+		// One IPv6 customer has a whole /64 block of addresses.
+		$ip = filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ? substr( inet_pton( $ip ), 0, 8 ) : (string) $ip;
+
+		// The hour is part of the name, so a steady stream of sign-ups cannot keep an old count alive.
+		return 'bcsend_subscribe_rate_' . md5( $ip . gmdate( 'YmdH' ) );
 	}
 
 	/**
@@ -450,8 +567,21 @@ class Bcsend_Subscribe_Endpoint {
 	 * @return bool
 	 */
 	private static function is_rate_limited( $ip ) {
-		$count = (int) get_transient( self::rate_limit_key( $ip ) );
-		return $count >= 5;
+		/**
+		 * Filters how many sign-ups are accepted per hour.
+		 *
+		 * @param array $limits visitor: from one address. all: from everybody together.
+		 */
+		$limits = (array) apply_filters(
+			'bcsend_subscribe_limits',
+			array(
+				'visitor' => self::$behind_proxy ? 50 : 5,
+				'all'     => self::MAX_PER_HOUR,
+			)
+		);
+
+		return (int) get_transient( self::rate_limit_key( $ip ) ) >= (int) $limits['visitor']
+			|| (int) get_transient( self::ALL_TRANSIENT . gmdate( 'YmdH' ) ) >= (int) $limits['all'];
 	}
 
 	/**
@@ -464,6 +594,8 @@ class Bcsend_Subscribe_Endpoint {
 		$key   = self::rate_limit_key( $ip );
 		$count = (int) get_transient( $key );
 		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
+		$all = self::ALL_TRANSIENT . gmdate( 'YmdH' );
+		set_transient( $all, (int) get_transient( $all ) + 1, HOUR_IN_SECONDS );
 	}
 
 	/**

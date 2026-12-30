@@ -146,7 +146,7 @@ function bcsend_ability_list_campaigns( $input = array() ) {
 		return array();
 	}
 
-	$brevo  = new Bcsend_Brevo_API();
+	$brevo  = bcsend_mail_api();
 	$result = array();
 
 	foreach ( $campaigns as $campaign ) {

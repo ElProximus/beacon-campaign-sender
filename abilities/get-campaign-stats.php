@@ -120,7 +120,7 @@ function bcsend_ability_get_campaign_stats( $input = array() ) {
 
 	// Fetch email stats from Brevo.
 	if ( ! empty( $campaign->brevo_campaign_id ) ) {
-		$brevo       = new Bcsend_Brevo_API();
+		$brevo       = bcsend_mail_api();
 		$brevo_stats = $brevo->get_campaign_stats( (int) $campaign->brevo_campaign_id );
 
 		if ( ! is_wp_error( $brevo_stats ) && is_array( $brevo_stats ) ) {

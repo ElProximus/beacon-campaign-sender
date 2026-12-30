@@ -46,6 +46,8 @@ class Bcsend_Settings {
 		'firebase_service_account_json',
 		'zernio_api_key',
 		'zernio_webhook_secret',
+		'ses_access_key',
+		'ses_secret_key',
 	);
 
 	/**
@@ -122,8 +124,58 @@ class Bcsend_Settings {
 		$sanitized = array();
 		$existing  = get_option( self::OPTION_NAME, array() );
 
+		// Email service. A save that does not carry these fields must not switch the service.
+		foreach ( array( 'email_provider', 'site_mail_provider' ) as $provider_key ) {
+			$provider                   = isset( $input[ $provider_key ] ) ? $input[ $provider_key ] : ( isset( $existing[ $provider_key ] ) ? $existing[ $provider_key ] : 'brevo' );
+			$sanitized[ $provider_key ] = 'ses' === $provider ? 'ses' : 'brevo';
+		}
+		$ses_region              = isset( $input['ses_region'] ) ? strtolower( trim( sanitize_text_field( $input['ses_region'] ) ) ) : ( isset( $existing['ses_region'] ) ? $existing['ses_region'] : '' );
+		$sanitized['ses_region'] = Bcsend_Ses_Client::is_region( $ses_region ) ? $ses_region : ( isset( $existing['ses_region'] ) ? $existing['ses_region'] : 'us-east-1' );
+		if ( '' !== $ses_region && $ses_region !== $sanitized['ses_region'] ) {
+			/* translators: 1: what was typed, 2: region in use */
+			add_settings_error( 'bcsend_settings', 'bcsend_ses_region', sprintf( __( '"%1$s" is not an AWS region. Beacon keeps using %2$s.', 'beacon-campaign-sender' ), $ses_region, $sanitized['ses_region'] ), 'error' );
+		}
+		$sanitized['ses_access_key'] = trim( $this->sanitize_secret_field( $input, $existing, 'ses_access_key' ) );
+		$sanitized['ses_secret_key'] = trim( $this->sanitize_secret_field( $input, $existing, 'ses_secret_key' ) );
+		$ses_topic                   = isset( $input['ses_topic_arn'] ) ? trim( sanitize_text_field( $input['ses_topic_arn'] ) ) : ( isset( $existing['ses_topic_arn'] ) ? $existing['ses_topic_arn'] : '' );
+		$sanitized['ses_topic_arn']  = preg_match( '/^arn:aws(-us-gov)?:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_-]{1,256}$/', $ses_topic ) ? $ses_topic : '';
+		if ( '' !== $ses_topic && '' === $sanitized['ses_topic_arn'] ) {
+			$sanitized['ses_topic_arn'] = isset( $existing['ses_topic_arn'] ) ? $existing['ses_topic_arn'] : '';
+			add_settings_error( 'bcsend_settings', 'bcsend_ses_topic', __( 'This is not the ARN of a standard SNS topic. It starts with arn:aws:sns: and is shown on the page of the topic.', 'beacon-campaign-sender' ), 'error' );
+		}
+		if ( ! empty( $existing['ses_topic_arn'] ) && $existing['ses_topic_arn'] !== $sanitized['ses_topic_arn'] ) {
+			// Another topic has to prove itself again.
+			delete_option( 'bcsend_ses_reports_on' );
+			delete_option( 'bcsend_ses_subscribed' );
+		}
+		$sanitized['newsletter_tracking'] = isset( $input['newsletter_tracking'] ) ? (int) ! empty( $input['newsletter_tracking'] ) : ( isset( $existing['newsletter_tracking'] ) ? (int) $existing['newsletter_tracking'] : 1 );
+
+		// Never leave the site without working email because a key is missing.
+		if ( ( '' === $sanitized['ses_access_key'] || '' === $sanitized['ses_secret_key'] ) && ! defined( 'BCSEND_SES_ACCESS_KEY' ) ) {
+			if ( 'ses' === $sanitized['email_provider'] || 'ses' === $sanitized['site_mail_provider'] ) {
+				add_settings_error( 'bcsend_settings', 'bcsend_ses_key_missing', __( 'Amazon SES needs its access key and secret key first, so Brevo stays in use for now.', 'beacon-campaign-sender' ), 'error' );
+			}
+			$sanitized['email_provider']     = 'brevo';
+			$sanitized['site_mail_provider'] = 'brevo';
+		}
+
+		// Brevo and Amazon know nothing of each other: whoever moves the newsletters confirms that they compare the two.
+		$old_service = isset( $existing['email_provider'] ) && 'ses' === $existing['email_provider'] ? 'ses' : 'brevo';
+		$keeps_keys  = '' !== $sanitized['ses_access_key'] || defined( 'BCSEND_SES_ACCESS_KEY' );
+		if ( $old_service !== $sanitized['email_provider'] && $keeps_keys && empty( $input['services_are_separate'] ) && ! empty( $existing['brevo_api_key'] ) ) {
+			$sanitized['email_provider'] = $old_service;
+			add_settings_error( 'bcsend_settings', 'bcsend_services_separate', __( 'Newsletters were not switched. Brevo and Amazon are separate systems: tick the box under Newsletters to confirm that you will compare the contacts yourself, then save again.', 'beacon-campaign-sender' ), 'error' );
+		}
+
 		// Brevo settings.
-		$sanitized['brevo_api_key']             = $this->sanitize_secret_field( $input, $existing, 'brevo_api_key' );
+		$sanitized['brevo_api_key'] = $this->sanitize_secret_field( $input, $existing, 'brevo_api_key' );
+		if ( ! empty( $input['remove_brevo_api_key'] ) ) {
+			if ( 'ses' === $sanitized['email_provider'] && ( 'ses' === $sanitized['site_mail_provider'] || empty( $input['smtp_routing_enabled'] ) ) ) {
+				$sanitized['brevo_api_key'] = '';
+			} else {
+				add_settings_error( 'bcsend_settings', 'bcsend_brevo_in_use', __( 'The Brevo key was kept, because Brevo still sends some of your email. Switch both Website Emails and Newsletters to Amazon SES first.', 'beacon-campaign-sender' ), 'error' );
+			}
+		}
 		$sanitized['brevo_sender_name']         = isset( $input['brevo_sender_name'] ) ? sanitize_text_field( $input['brevo_sender_name'] ) : '';
 		$sanitized['brevo_sender_email']        = isset( $input['brevo_sender_email'] ) ? sanitize_email( $input['brevo_sender_email'] ) : '';
 		$sanitized['reply_to_email']            = isset( $input['reply_to_email'] ) ? sanitize_email( $input['reply_to_email'] ) : '';
@@ -267,7 +319,7 @@ class Bcsend_Settings {
 		// pass cannot double-fire anything.
 		$this->pending_save_actions = array(
 			'brevo'  => array(
-				'enabled' => ! empty( $sanitized['smtp_routing_enabled'] ),
+				'enabled' => ! empty( $sanitized['smtp_routing_enabled'] ) && 'brevo' === $sanitized['site_mail_provider'],
 				'email'   => $sanitized['brevo_sender_email'],
 				'api_key' => $this->get_plain_secret_value( $sanitized['brevo_api_key'] ),
 			),
@@ -440,6 +492,8 @@ class Bcsend_Settings {
 			'firebase_service_account_json' => __( 'Firebase service account JSON', 'beacon-campaign-sender' ),
 			'zernio_api_key'                => __( 'Zernio API key', 'beacon-campaign-sender' ),
 			'zernio_webhook_secret'         => __( 'Zernio webhook secret', 'beacon-campaign-sender' ),
+			'ses_access_key'                => __( 'Amazon SES access key', 'beacon-campaign-sender' ),
+			'ses_secret_key'                => __( 'Amazon SES secret key', 'beacon-campaign-sender' ),
 		);
 		$stored = get_option( self::OPTION_NAME, array() );
 		$stored = is_array( $stored ) ? $stored : array();
@@ -653,6 +707,13 @@ class Bcsend_Settings {
 		$settings = get_option( self::OPTION_NAME, array() );
 
 		$defaults = array(
+			'email_provider'                => 'brevo',
+			'site_mail_provider'            => 'brevo',
+			'ses_region'                    => 'us-east-1',
+			'ses_access_key'                => '',
+			'ses_secret_key'                => '',
+			'ses_topic_arn'                 => '',
+			'newsletter_tracking'           => 1,
 			'brevo_api_key'                 => '',
 			'brevo_sender_name'             => '',
 			'brevo_sender_email'            => '',

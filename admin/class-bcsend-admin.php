@@ -141,6 +141,16 @@ class Bcsend_Admin {
 			array( $this, 'render_analytics' )
 		);
 
+		$contacts_page = add_submenu_page(
+			'beacon-campaign-sender',
+			__( 'Contacts', 'beacon-campaign-sender' ),
+			__( 'Contacts', 'beacon-campaign-sender' ),
+			'manage_bcsend',
+			'bcsend-contacts',
+			array( 'Bcsend_Contacts_Admin', 'render' )
+		);
+		add_action( 'load-' . $contacts_page, array( 'Bcsend_Contacts_Admin', 'handle' ) );
+
 		add_submenu_page(
 			'beacon-campaign-sender',
 			__( 'Subscribers', 'beacon-campaign-sender' ),
@@ -370,8 +380,8 @@ class Bcsend_Admin {
 			return;
 		}
 
-		$plugin_url = plugin_dir_url( __DIR__ );
-		$version    = defined( 'BCSEND_VERSION' ) ? BCSEND_VERSION : '1.0.0';
+		$plugin_url     = plugin_dir_url( __DIR__ );
+		$version        = defined( 'BCSEND_VERSION' ) ? BCSEND_VERSION : '1.0.0';
 		$admin_css_path = plugin_dir_path( __DIR__ ) . 'assets/css/bcsend-admin.css';
 		$admin_js_path  = plugin_dir_path( __DIR__ ) . 'assets/js/bcsend-admin.js';
 		$admin_css_ver  = file_exists( $admin_css_path ) ? (string) filemtime( $admin_css_path ) : $version;

@@ -20,6 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 $bcsend_default_template_id = (int) get_option( 'bcsend_default_template_id', 0 );
 ?>
 <div class="wrap bcsend-wrap bcsend-templates-wrap">
+	<hr class="wp-header-end" />
 	<div class="bcsend-page-header">
 		<div class="bcsend-page-title-group">
 			<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Reusable Design', 'beacon-campaign-sender' ); ?></span>

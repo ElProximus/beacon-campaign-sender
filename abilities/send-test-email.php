@@ -153,10 +153,10 @@ function bcsend_ability_send_test_email( $input = array() ) {
 	);
 
 	$settings = Bcsend_Settings::get_settings();
-	$api_key  = isset( $settings['brevo_api_key'] ) ? $settings['brevo_api_key'] : '';
+	$service  = bcsend_mail_api();
 
-	if ( empty( $api_key ) ) {
-		return new WP_Error( 'not_configured', 'Brevo API key is not configured.' );
+	if ( ! $service->is_configured() ) {
+		return new WP_Error( 'not_configured', 'The email service is not configured.' );
 	}
 
 	$sender_name  = ! empty( $settings['brevo_sender_name'] ) ? $settings['brevo_sender_name'] : get_bloginfo( 'name' );
@@ -179,31 +179,11 @@ function bcsend_ability_send_test_email( $input = array() ) {
 		$payload['replyTo'] = array( 'email' => $reply_to_email );
 	}
 
-	$response = wp_remote_post(
-		'https://api.brevo.com/v3/smtp/email',
-		array(
-			'headers' => array(
-				'api-key'      => $api_key,
-				'content-type' => 'application/json',
-				'accept'       => 'application/json',
-			),
-			'body'    => wp_json_encode( $payload ),
-			'timeout' => 20,
-		)
-	);
+	$response = $service->send_transactional( $payload );
 
 	if ( is_wp_error( $response ) ) {
 		Bcsend_Logger::log( 'email', 'Test email failed: ' . $response->get_error_message(), '', 'error' );
 		return $response;
-	}
-
-	$code = wp_remote_retrieve_response_code( $response );
-	$body = json_decode( wp_remote_retrieve_body( $response ), true );
-
-	if ( $code < 200 || $code >= 300 ) {
-		$error_msg = isset( $body['message'] ) ? $body['message'] : 'Failed to send test email.';
-		Bcsend_Logger::log( 'email', 'Test email failed: ' . $error_msg, wp_json_encode( $body ), 'error' );
-		return new WP_Error( 'send_failed', $error_msg );
 	}
 
 	Bcsend_Logger::log( 'email', 'Test email sent to ' . $to_email );

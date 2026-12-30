@@ -270,7 +270,7 @@ class Bcsend_Ai_Job_Runner {
 	 * Finish the HTTP response now and keep running in the background.
 	 *
 	 * The kick is a non-blocking loopback whose caller disconnects at once.
-	 * LiteSpeed hosts (Hostinger among them) terminate PHP the moment the
+	 * LiteSpeed hosts terminate PHP the moment the
 	 * client goes away, ignoring ignore_user_abort(), so the worker must end
 	 * the response itself before doing any real work. On hosts without a
 	 * finish-request call this is a harmless early flush.

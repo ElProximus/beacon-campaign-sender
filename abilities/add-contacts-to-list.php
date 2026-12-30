@@ -91,12 +91,12 @@ add_action(
  * @return array|WP_Error
  */
 function bcsend_ability_add_contacts_to_list( $input = array() ) {
-	$brevo = new Bcsend_Brevo_API();
+	$brevo = bcsend_mail_api();
 
 	if ( ! $brevo->is_configured() ) {
 		return new WP_Error(
 			'not_configured',
-			'Brevo API key is not configured. Set it in Beacon Campaign Sender > Settings.'
+			'The email service is not configured. Set it up in Beacon Campaign Sender > Settings.'
 		);
 	}
 

@@ -218,6 +218,21 @@
          * Bind revert-to-draft buttons on queue rows.
          */
         bindRevertToDraft: function() {
+            // One click: every second counts here, and Send Now goes on where it stopped.
+            $(document).on('click', '.bcsend-stop-sending', function() {
+                var $btn = $(this);
+                Bcsend.loading($btn, true);
+
+                Bcsend.ajax('bcsend_stop_sending', { id: $btn.data('campaign-id') }, function(response) {
+                    if (response.success) {
+                        window.location.reload();
+                        return;
+                    }
+                    Bcsend.loading($btn, false);
+                    Bcsend.notify((response.data && response.data.message) || 'Could not stop it.', 'error');
+                });
+            });
+
             $(document).on('click', '.bcsend-revert-to-draft', function() {
                 var $btn = $(this);
                 var id = $btn.data('campaign-id');

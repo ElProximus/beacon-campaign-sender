@@ -1607,3 +1607,44 @@ body.bcsend-focus-mode .bcsend-code-container {
 .bcsend-presend-notes li.is-warning::before {
     content: "!";
 }
+
+/* Readable on the dark bar. */
+.bcsend-wrap .bcsend-code-header-actions .button {
+    background: transparent;
+    border-color: #8c96a0;
+    color: #fff;
+}
+
+.bcsend-wrap .bcsend-code-header-actions .button:hover,
+.bcsend-wrap .bcsend-code-header-actions .button:focus {
+    background: #fff;
+    border-color: #fff;
+    color: #1d2327;
+}
+
+@media screen and (max-width: 782px) {
+    .bcsend-composer-wrap {
+        margin-right: 10px;
+    }
+
+    .bcsend-code-header,
+    .bcsend-code-header-actions,
+    .bcsend-bottom-bar-inner {
+        flex-wrap: wrap;
+    }
+
+    .bcsend-code-header {
+        gap: 6px;
+    }
+
+    .bcsend-bottom-bar-inner .bcsend-inline-status:empty {
+        display: none;
+    }
+
+    .bcsend-bottom-bar-inner .button {
+        flex: 1 1 calc(50% - 8px);
+        min-width: 0;
+        margin: 0;
+        text-align: center;
+    }
+}

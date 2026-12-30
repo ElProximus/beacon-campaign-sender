@@ -43,6 +43,13 @@ function bcsend_uninstall_current_site() {
 		$wpdb->prefix . 'bcsend_subscribers',
 		$wpdb->prefix . 'bcsend_ai_jobs',
 		$wpdb->prefix . 'bcsend_user_devices',
+		$wpdb->prefix . 'bcsend_contacts',
+		$wpdb->prefix . 'bcsend_lists',
+		$wpdb->prefix . 'bcsend_list_contacts',
+		$wpdb->prefix . 'bcsend_suppressions',
+		$wpdb->prefix . 'bcsend_mailings',
+		$wpdb->prefix . 'bcsend_sends',
+		$wpdb->prefix . 'bcsend_outbox',
 	);
 
 	foreach ( $tables as $table ) {
@@ -54,6 +61,10 @@ function bcsend_uninstall_current_site() {
 	// ---------------------------------------------------------------------
 	delete_option( 'bcsend_settings' );
 	delete_option( 'bcsend_db_version' );
+	delete_option( 'bcsend_link_secret' );
+	delete_option( 'bcsend_ses_reports_on' );
+	delete_option( 'bcsend_ses_subscribed' );
+	delete_option( 'bcsend_brevo_imported' );
 	delete_option( 'bcsend_loopback_tls' );
 	delete_option( 'bcsend_zernio_accounts' );
 	delete_option( 'bcsend_zernio_profiles' );
@@ -160,6 +171,7 @@ function bcsend_uninstall_current_site() {
 	wp_unschedule_hook( 'bcsend_run_ai_job' ); // Same: scheduled with the job ID argument.
 	wp_unschedule_hook( 'bcsend_recover_openai_job' ); // Events carry args; the no-arg clear matches nothing.
 	wp_clear_scheduled_hook( 'bcsend_probe_loopback_tls' );
+	wp_unschedule_hook( 'bcsend_mailing_batch' );
 }
 
 if ( is_multisite() ) {

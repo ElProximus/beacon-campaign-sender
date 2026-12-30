@@ -145,7 +145,10 @@ class Bcsend_Campaign_Sender {
 		}
 
 		// ---- Step 2: Send push notifications (if enabled) ---- //
-		if ( ! empty( $campaign->send_push ) ) {
+		if ( ! empty( $campaign->send_push ) && in_array( $campaign->push_status, array( 'sent', 'sending' ), true ) ) {
+			// Sent on after a pause: phones already got the notification the first time.
+			Bcsend_Logger::log( 'campaign_send', 'Push notification not repeated.', wp_json_encode( array( 'campaign_id' => $campaign_id ) ) );
+		} elseif ( ! empty( $campaign->send_push ) ) {
 			self::send_push( $campaign_id, $campaign );
 		} else {
 			$wpdb->update(
@@ -248,12 +251,31 @@ class Bcsend_Campaign_Sender {
 			return;
 		}
 
-		$brevo = new Bcsend_Brevo_API();
+		$brevo = bcsend_mail_api();
 
 		if ( ! $brevo->is_configured() ) {
+			$settings = get_option( 'bcsend_settings', array() );
+			if ( 'ses' === bcsend_get_email_provider_slug() || ! empty( $settings['brevo_api_key'] ) ) {
+				// A service was set up, but its key is gone or can no longer be read.
+				$error_message = __( 'The key of the email service is missing or cannot be read. Enter it again under Beacon > Settings.', 'beacon-campaign-sender' );
+				Bcsend_Logger::log( 'campaign_send', 'Email failed: ' . $error_message, wp_json_encode( array( 'campaign_id' => $campaign_id ) ), 'error' );
+				$wpdb->update(
+					$table,
+					array(
+						'email_status'  => 'failed',
+						'attempt_count' => (int) $campaign->attempt_count + 1,
+						'last_error'    => $error_message,
+					),
+					array( 'id' => $campaign_id ),
+					array( '%s', '%d', '%s' ),
+					array( '%d' )
+				);
+				return;
+			}
+
 			Bcsend_Logger::log(
 				'campaign_send',
-				'Email skipped: Brevo API not configured.',
+				'Email skipped: the email service is not configured.',
 				wp_json_encode(
 					array(
 						'campaign_id' => $campaign_id,
@@ -296,7 +318,7 @@ class Bcsend_Campaign_Sender {
 		}
 
 		if ( empty( $list_ids ) ) {
-			$error_message = 'Segment has no Brevo contact list. Sync the segment first from the Audiences page.';
+			$error_message = 'This audience has no contact list yet. Sync it first on the Audiences page.';
 
 			Bcsend_Logger::log(
 				'campaign_send',
@@ -334,7 +356,13 @@ class Bcsend_Campaign_Sender {
 			'replyTo'     => bcsend_get_campaign_reply_to( isset( $campaign->reply_to ) ? $campaign->reply_to : '' ),
 		);
 
-		if ( empty( $brevo_campaign_id ) ) {
+		$started_by_beacon = $brevo_campaign_id >= Bcsend_Mailings::FIRST_ID;
+
+		if ( $brevo_campaign_id && $started_by_beacon !== ( 'ses' === bcsend_get_email_provider_slug() ) ) {
+			// Some readers may already have it, and the other service cannot know who.
+			$campaign_response = new WP_Error( 'bcsend_other_service', __( 'This newsletter was started with a different email service. Copy it to a new campaign to send it.', 'beacon-campaign-sender' ) );
+			$campaign_action   = 'send';
+		} elseif ( empty( $brevo_campaign_id ) ) {
 			$campaign_response = $brevo->create_campaign( $campaign_data );
 			$campaign_action   = 'create';
 		} else {
@@ -344,7 +372,7 @@ class Bcsend_Campaign_Sender {
 
 		if ( is_wp_error( $campaign_response ) ) {
 			$error_message = sprintf(
-				'Failed to %s Brevo campaign: %s',
+				'Failed to %s the newsletter: %s',
 				$campaign_action,
 				$campaign_response->get_error_message()
 			);
@@ -450,7 +478,7 @@ class Bcsend_Campaign_Sender {
 
 		Bcsend_Logger::log(
 			'campaign_send',
-			'Email sent via Brevo',
+			'Email handed to the email service',
 			wp_json_encode(
 				array(
 					'campaign_id'       => $campaign_id,

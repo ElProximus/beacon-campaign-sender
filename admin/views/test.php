@@ -18,7 +18,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 ?>
 <div class="wrap bcsend-wrap bcsend-test-wrap">
-	<h1><?php esc_html_e( 'Beacon Campaign Sender — System Tests', 'beacon-campaign-sender' ); ?></h1>
+	<hr class="wp-header-end" />
+	<div class="bcsend-page-header">
+			<div class="bcsend-page-title-group">
+				<span class="bcsend-page-eyebrow"><?php esc_html_e( 'Diagnostics', 'beacon-campaign-sender' ); ?></span>
+				<h1><?php esc_html_e( 'System Tests', 'beacon-campaign-sender' ); ?></h1>
+				<p class="bcsend-page-lede"><?php esc_html_e( 'Check that everything Beacon needs is connected and working.', 'beacon-campaign-sender' ); ?></p>
+			</div>
+		</div>
 
 	<!-- Environment Report -->
 	<div class="bcsend-test-section bcsend-env-report">

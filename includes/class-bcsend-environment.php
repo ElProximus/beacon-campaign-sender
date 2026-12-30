@@ -120,8 +120,8 @@ class Bcsend_Environment {
 				'result' => $this->check_required_tables_found(),
 			),
 			'brevo_configured'         => array(
-				'label'  => __( 'Brevo API Configured', 'beacon-campaign-sender' ),
-				'result' => $this->check_brevo_configured(),
+				'label'  => 'ses' === bcsend_get_email_provider_slug() ? __( 'Amazon SES Configured', 'beacon-campaign-sender' ) : __( 'Brevo API Configured', 'beacon-campaign-sender' ),
+				'result' => 'ses' === bcsend_get_email_provider_slug() ? bcsend_mail_api()->is_configured() : $this->check_brevo_configured(),
 			),
 			'sender_domain_verified'   => array(
 				'label'  => __( 'Sender Domain Verified', 'beacon-campaign-sender' ),
@@ -224,7 +224,7 @@ class Bcsend_Environment {
 		$settings = get_option( 'bcsend_settings', array() );
 
 		// Key may be encrypted or plaintext; either way, non-empty means configured.
-		return ! empty( $settings['brevo_api_key'] );
+		return ! empty( $settings['brevo_api_key'] ) || ( 'ses' === bcsend_get_email_provider_slug() && bcsend_mail_api()->is_configured() );
 	}
 
 	/**

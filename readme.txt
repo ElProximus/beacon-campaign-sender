@@ -2,9 +2,9 @@
 Contributors: Joe12345Campbell
 Tags: email, newsletter, push notifications, ai, marketing
 Requires at least: 5.8
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.3
+Stable tag: 1.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -197,6 +197,9 @@ Beacon Campaign Sender bundles the Firebase JavaScript SDK (compat builds) for w
 - License: Apache License 2.0 (Copyright Google LLC); a complete copy is bundled at `assets/js/vendor/firebase/LICENSE`
 
 == Changelog ==
+
+= 1.1.4 =
+* Fixed: switching the plugin on for the first time stopped with a critical error (since 1.1.0). Sites where it was already active were not affected
 
 = 1.1.3 =
 * New: Claude Opus 5.5 (new recommended default), Fable 5.2 (premium), Sonnet 5.5 (economical) and Haiku 5.5 (lowest cost)

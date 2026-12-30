@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Beacon Campaign Sender
  * Description: Email and push notification campaign manager with AI content generation, Brevo integration, and Firebase push delivery.
- * Version: 1.1.3
+ * Version: 1.1.4
  * Author: Joe Campbell
  * Author URI: https://aisystemadmin.com/joe-campbell/
  * License: GPL v2 or later
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'BCSEND_VERSION', '1.1.3' );
+define( 'BCSEND_VERSION', '1.1.4' );
 // Schema/self-heal generation, independent of the display version (which
 // only changes at release time). Bump when tables, capabilities, or stored
 // settings need a one-time upgrade pass; the pass runs once per site, not
@@ -32,6 +32,8 @@ define( 'BCSEND_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 
 require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-encryption.php';
 require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-subscriber-ingest.php';
+// Activation runs before the rest of the plugin is loaded, and needs the list of AI models.
+require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-model-catalog.php';
 require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-activator.php';
 require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-deactivator.php';
 

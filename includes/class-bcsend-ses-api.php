@@ -128,6 +128,7 @@ class Bcsend_SES_API {
 				case 'spam_complaint':
 					$statistics['complaints'] = $mark;
 					break;
+				case 'undeliverable':
 				case 'admin_or_import':
 					$statistics['unsubscriptions'] = array( 'adminUnsubscription' => $mark );
 					break;

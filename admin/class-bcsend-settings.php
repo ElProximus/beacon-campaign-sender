@@ -150,6 +150,23 @@ class Bcsend_Settings {
 		}
 		$sanitized['newsletter_tracking'] = isset( $input['newsletter_tracking'] ) ? (int) ! empty( $input['newsletter_tracking'] ) : ( isset( $existing['newsletter_tracking'] ) ? (int) $existing['newsletter_tracking'] : 1 );
 
+		$sanitized['ses_checks'] = isset( $input['ses_checks'] ) ? (int) ! empty( $input['ses_checks'] ) : ( isset( $existing['ses_checks'] ) ? (int) $existing['ses_checks'] : 1 );
+
+		// Who gets the warnings. Empty means the site's administrator.
+		$sanitized['ses_alert_emails'] = isset( $existing['ses_alert_emails'] ) ? $existing['ses_alert_emails'] : '';
+		if ( isset( $input['ses_alert_emails'] ) && is_string( $input['ses_alert_emails'] ) ) {
+			list( $addresses, $refused )   = Bcsend_Ses_Check::parse_addresses( $input['ses_alert_emails'] );
+			$sanitized['ses_alert_emails'] = implode( "\n", array_slice( $addresses, 0, Bcsend_Ses_Check::MAX_ADDRESSES ) );
+			if ( $refused ) {
+				/* translators: %s: what was typed */
+				add_settings_error( 'bcsend_settings', 'bcsend_ses_alert_emails', sprintf( __( 'Send Warnings To: left out, because this is not an email address: %s', 'beacon-campaign-sender' ), implode( ', ', array_filter( array_map( 'sanitize_text_field', $refused ) ) ) ), 'error' );
+			}
+			if ( count( $addresses ) > Bcsend_Ses_Check::MAX_ADDRESSES ) {
+				/* translators: 1: number of addresses, 2: addresses */
+				add_settings_error( 'bcsend_settings', 'bcsend_ses_alert_emails', sprintf( __( 'Send Warnings To: only %1$d addresses are possible. Left out: %2$s', 'beacon-campaign-sender' ), Bcsend_Ses_Check::MAX_ADDRESSES, implode( ', ', array_slice( $addresses, Bcsend_Ses_Check::MAX_ADDRESSES ) ) ), 'error' );
+			}
+		}
+
 		// Never leave the site without working email because a key is missing.
 		if ( ( '' === $sanitized['ses_access_key'] || '' === $sanitized['ses_secret_key'] ) && ! defined( 'BCSEND_SES_ACCESS_KEY' ) ) {
 			if ( 'ses' === $sanitized['email_provider'] || 'ses' === $sanitized['site_mail_provider'] ) {
@@ -714,6 +731,8 @@ class Bcsend_Settings {
 			'ses_secret_key'                => '',
 			'ses_topic_arn'                 => '',
 			'newsletter_tracking'           => 1,
+			'ses_checks'                    => 1,
+			'ses_alert_emails'              => '',
 			'brevo_api_key'                 => '',
 			'brevo_sender_name'             => '',
 			'brevo_sender_email'            => '',

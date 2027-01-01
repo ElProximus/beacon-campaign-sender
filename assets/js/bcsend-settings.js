@@ -138,6 +138,7 @@
                 brevo: 'bcsend_test_brevo',
                 ses: 'bcsend_test_ses',
                 'ses-reports': 'bcsend_test_ses_reports',
+                'ses-check': 'bcsend_check_ses',
                 zernio: 'bcsend_test_zernio',
                 anthropic: 'bcsend_test_anthropic',
                 openai: 'bcsend_test_openai',

@@ -50,6 +50,7 @@ function bcsend_uninstall_current_site() {
 		$wpdb->prefix . 'bcsend_mailings',
 		$wpdb->prefix . 'bcsend_sends',
 		$wpdb->prefix . 'bcsend_outbox',
+		$wpdb->prefix . 'bcsend_reviews',
 	);
 
 	foreach ( $tables as $table ) {
@@ -64,6 +65,7 @@ function bcsend_uninstall_current_site() {
 	delete_option( 'bcsend_link_secret' );
 	delete_option( 'bcsend_ses_reports_on' );
 	delete_option( 'bcsend_ses_subscribed' );
+	delete_option( 'bcsend_ses_check' );
 	delete_option( 'bcsend_brevo_imported' );
 	delete_option( 'bcsend_loopback_tls' );
 	delete_option( 'bcsend_zernio_accounts' );

@@ -67,6 +67,13 @@ class Bcsend_Smtp {
 	public static $bypass_once = false;
 
 	/**
+	 * Whether an email nobody could send is kept and tried again. Off for messages that their sender repeats itself.
+	 *
+	 * @var bool
+	 */
+	public static $keep_failed = true;
+
+	/**
 	 * Whether email routing is enabled.
 	 *
 	 * @var bool
@@ -615,7 +622,9 @@ class Bcsend_Smtp {
 	 * @return void
 	 */
 	private function keep_for_later( $payload, $log_id ) {
-		if ( Bcsend_Mail_Outbox::add( $payload, $log_id ) ) {
+		if ( ! self::$keep_failed ) {
+			Bcsend_Email_Log::update( $log_id, array( 'status' => 'failed' ) );
+		} elseif ( Bcsend_Mail_Outbox::add( $payload, $log_id ) ) {
 			Bcsend_Email_Log::update( $log_id, array( 'status' => 'waiting' ) );
 			Bcsend_Logger::log( 'wp_email', sprintf( 'The web host could not send "%s" either. Beacon will try again in a few minutes.', $payload['subject'] ), '', 'warning' );
 		} else {

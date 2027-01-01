@@ -10,6 +10,7 @@
  * @var array      $contact_lists Contact ID => list IDs.
  * @var array|null $contact       Contact being edited.
  * @var array      $own_lists     Lists of that contact.
+ * @var array      $reviews       Entries from Bcsend_Reviews::open().
  * @var mixed      $note          Message to show.
  * @var string     $search        Search words.
  * @var string     $state         yes, no or ''.
@@ -44,11 +45,16 @@ $bcsend_form  = static function ( $action ) {
 		</div>
 	</div>
 
-	<?php if ( is_array( $note ) ) : ?>
+	<?php $bcsend_in_review = is_array( $note ) && ! empty( $note['place'] ); ?>
+	<?php if ( is_array( $note ) && ! $bcsend_in_review ) : ?>
 		<div class="notice notice-<?php echo 'error' === $note['type'] ? 'error' : 'success'; ?>"><p><?php echo esc_html( $note['message'] ); ?></p></div>
 	<?php endif; ?>
 	<?php if ( 'ses' !== bcsend_get_email_provider_slug() ) : ?>
 		<div class="notice notice-info"><p><?php esc_html_e( 'Newsletters still go through Brevo, which uses its own contacts. Changes here count once newsletters are switched to Amazon.', 'beacon-campaign-sender' ); ?></p></div>
+	<?php endif; ?>
+
+	<?php if ( $reviews || $bcsend_in_review || Bcsend_Ses_Check::uses_amazon() ) : ?>
+		<?php include __DIR__ . '/contacts-review.php'; ?>
 	<?php endif; ?>
 
 	<?php if ( $contact ) : ?>

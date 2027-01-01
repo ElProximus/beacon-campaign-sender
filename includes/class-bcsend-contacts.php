@@ -232,7 +232,7 @@ class Bcsend_Contacts {
 	 * so a later import or sign-up cannot forget the wish.
 	 *
 	 * @param string $email  Address.
-	 * @param string $reason user_unsubscribed, hard_bounce, spam_complaint, admin_or_import or unknown.
+	 * @param string $reason user_unsubscribed, hard_bounce, spam_complaint, undeliverable, admin_or_import or unknown.
 	 * @return void
 	 */
 	public static function block( $email, $reason ) {
@@ -283,7 +283,7 @@ class Bcsend_Contacts {
 	/**
 	 * Whether a blocked person may start the newsletter themselves.
 	 *
-	 * Yes when they stopped it themselves, and when no reason is known: Brevo marks customers who never asked for the newsletter that way.
+	 * Yes when they stopped it themselves, when emails did not arrive (confirming by email proves that they do now), and when no reason is known: Brevo marks customers who never asked for the newsletter that way.
 	 *
 	 * @param string $email Address.
 	 * @return string '' (not blocked), 'may_return' or 'blocked'.
@@ -298,7 +298,7 @@ class Bcsend_Contacts {
 			return '';
 		}
 
-		return in_array( $contact['block_reason'], array( self::NEWSLETTER_ONLY, 'unknown' ), true ) ? 'may_return' : 'blocked';
+		return in_array( $contact['block_reason'], array( self::NEWSLETTER_ONLY, 'undeliverable', 'unknown' ), true ) ? 'may_return' : 'blocked';
 	}
 
 	/**

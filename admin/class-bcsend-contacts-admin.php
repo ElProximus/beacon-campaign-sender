@@ -46,6 +46,7 @@ class Bcsend_Contacts_Admin {
 			'user_unsubscribed' => __( 'Unsubscribed', 'beacon-campaign-sender' ),
 			'hard_bounce'       => __( 'Address does not exist', 'beacon-campaign-sender' ),
 			'spam_complaint'    => __( 'Reported as spam', 'beacon-campaign-sender' ),
+			'undeliverable'     => __( 'Taken off, emails did not arrive', 'beacon-campaign-sender' ),
 			'admin_or_import'   => __( 'Blocked by you', 'beacon-campaign-sender' ),
 		);
 
@@ -79,6 +80,22 @@ class Bcsend_Contacts_Admin {
 			case 'add':
 				$pasted = isset( $_POST['people'] ) ? sanitize_textarea_field( str_replace( array( '<', '>' ), ' ', wp_unslash( $_POST['people'] ) ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by sanitize_textarea_field() around it.
 				self::finish( self::add_people( $pasted, $list_ids ) );
+				return;
+
+			case 'review':
+				$take_off = isset( $_POST['decision'] ) && 'take_off' === $_POST['decision'];
+				$decided  = Bcsend_Reviews::decide( $email, $take_off );
+				if ( ! $decided ) {
+					/* translators: %s: email address */
+					$message = __( '%s was already decided.', 'beacon-campaign-sender' );
+				} elseif ( $take_off ) {
+					/* translators: %s: email address */
+					$message = __( '%s is off your list and gets no more newsletters.', 'beacon-campaign-sender' );
+				} else {
+					/* translators: %s: email address */
+					$message = __( 'Nothing changed for %s. Beacon lists the address again if another email does not arrive.', 'beacon-campaign-sender' );
+				}
+				self::finish( sprintf( $message, $email ), $decided ? 'success' : 'error', array(), 'bcsend-to-review' );
 				return;
 
 			case 'save_list':
@@ -135,18 +152,20 @@ class Bcsend_Contacts_Admin {
 	 * @param string $message Message.
 	 * @param string $type    success or error.
 	 * @param array  $args    Extra query arguments.
+	 * @param string $place   Part of the screen to show the message in.
 	 * @return void
 	 */
-	private static function finish( $message, $type = 'success', $args = array() ) {
+	private static function finish( $message, $type = 'success', $args = array(), $place = '' ) {
 		set_transient(
 			'bcsend_contacts_note_' . get_current_user_id(),
 			array(
 				'message' => $message,
 				'type'    => $type,
+				'place'   => $place,
 			),
 			MINUTE_IN_SECONDS
 		);
-		wp_safe_redirect( self::url( $args ) );
+		wp_safe_redirect( self::url( $args ) . ( '' !== $place ? '#' . $place : '' ) );
 		exit;
 	}
 
@@ -290,8 +309,9 @@ class Bcsend_Contacts_Admin {
 		$note     = get_transient( $note_key );
 		delete_transient( $note_key );
 
-		$lists = Bcsend_Contacts::lists();
-		$args  = array(
+		$lists   = Bcsend_Contacts::lists();
+		$reviews = Bcsend_Reviews::open();
+		$args    = array(
 			'search'  => $search,
 			'list_id' => $list_id,
 			'limit'   => self::PER_PAGE,

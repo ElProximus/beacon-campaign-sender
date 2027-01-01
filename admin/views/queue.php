@@ -174,6 +174,10 @@ $status_colors = array(
 									<?php if ( '' !== $progress ) : ?>
 										<p class="description"><?php echo esc_html( $progress ); ?></p>
 									<?php endif; ?>
+									<?php $delivery = 'sent' === $campaign_status && '' === $progress && isset( $campaign->brevo_campaign_id ) ? Bcsend_Mailings::delivery_line( (int) $campaign->brevo_campaign_id ) : ''; ?>
+									<?php if ( '' !== $delivery ) : ?>
+										<p class="description"><?php echo esc_html( $delivery ); ?></p>
+									<?php endif; ?>
 									<?php if ( ! empty( $campaign->last_error ) && ( in_array( $campaign_status, array( 'failed', 'partial' ), true ) || (int) $campaign->brevo_campaign_id >= Bcsend_Mailings::FIRST_ID ) ) : ?>
 										<p class="description"><?php echo esc_html( $campaign->last_error ); ?></p>
 									<?php endif; ?>

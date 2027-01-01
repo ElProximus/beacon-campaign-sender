@@ -2357,3 +2357,38 @@ body.bcsend-focus-mode .bcsend-card-recent-campaigns table {
         min-width: 0;
     }
 }
+
+/* To Review: long addresses and server messages wrap, and phones get one block per person. */
+.bcsend-review-table td {
+    overflow-wrap: anywhere;
+}
+
+.bcsend-review-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+@media screen and (max-width: 782px) {
+    .bcsend-wrap table.bcsend-review-table thead {
+        display: none;
+    }
+
+    .bcsend-wrap table.bcsend-review-table tbody,
+    .bcsend-wrap table.bcsend-review-table tr,
+    .bcsend-wrap table.bcsend-review-table td {
+        display: block;
+    }
+
+    .bcsend-wrap table.bcsend-review-table tr {
+        padding: 10px 0;
+    }
+
+    .bcsend-wrap table.bcsend-review-table td {
+        padding: 4px 12px;
+    }
+
+    .bcsend-wrap table.bcsend-review-table td:first-child {
+        font-weight: 600;
+    }
+}

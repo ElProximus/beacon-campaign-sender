@@ -28,6 +28,7 @@ class Bcsend_Ajax_Sending {
 		add_action( 'wp_ajax_bcsend_email_auth_check', array( $this, 'ajax_email_auth_check' ) );
 		add_action( 'wp_ajax_bcsend_test_ses', array( $this, 'ajax_test_ses' ) );
 		add_action( 'wp_ajax_bcsend_test_ses_reports', array( $this, 'ajax_test_ses_reports' ) );
+		add_action( 'wp_ajax_bcsend_check_ses', array( $this, 'ajax_check_ses' ) );
 		add_action( 'wp_ajax_bcsend_stop_sending', array( $this, 'ajax_stop_sending' ) );
 		add_action( 'wp_ajax_bcsend_brevo_import', array( $this, 'ajax_brevo_import' ) );
 		add_filter( 'bcsend_email_auth_context', array( $this, 'add_ses_dkim_tokens' ), 10, 3 );
@@ -97,22 +98,28 @@ class Bcsend_Ajax_Sending {
 			wp_send_json_error( array( 'message' => __( 'Enter the keys, the topic and a sender email, and save first.', 'beacon-campaign-sender' ) ) );
 		}
 
-		$sent = $client->send(
-			array(
-				'sender'      => array(
-					'name'  => $settings['brevo_sender_name'],
-					'email' => $settings['brevo_sender_email'],
-				),
-				'to'          => array( array( 'email' => 'bounce@simulator.amazonses.com' ) ),
-				'subject'     => 'Beacon test',
-				'htmlContent' => '<p>Beacon test</p>',
-			)
-		);
+		$sent = $client->send_test( 'bounce', 'Beacon test' );
 		if ( is_wp_error( $sent ) ) {
 			wp_send_json_error( array( 'message' => $sent->get_error_message() ) );
 		}
 
 		wp_send_json_success( array( 'message' => __( 'Test sent to a dead address that belongs to Amazon. Reload this page in a minute: it should say Connected, just now.', 'beacon-campaign-sender' ) ) );
+	}
+
+	/**
+	 * AJAX: run the nightly check now.
+	 *
+	 * @return void
+	 */
+	public function ajax_check_ses() {
+		self::require_manager();
+
+		$result = Bcsend_Ses_Check::check_now();
+		if ( ! $result['ok'] ) {
+			wp_send_json_error( array( 'message' => $result['message'] ) );
+		}
+
+		wp_send_json_success( array( 'message' => $result['message'] ) );
 	}
 
 	/**

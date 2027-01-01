@@ -92,23 +92,39 @@ class Bcsend_Ses_Webhook {
 		$message_id = isset( $event['mail']['messageId'] ) ? (string) $event['mail']['messageId'] : '';
 
 		if ( 'Bounce' === $type && isset( $event['bounce']['bouncedRecipients'] ) ) {
-			$hard = isset( $event['bounce']['bounceType'] ) && 'Permanent' === $event['bounce']['bounceType'];
+			// A forwarded address can fail under another name, so the one Beacon wrote to counts.
+			$written_to = isset( $event['mail']['destination'] ) && is_array( $event['mail']['destination'] ) && 1 === count( $event['mail']['destination'] ) ? self::address( (string) reset( $event['mail']['destination'] ) ) : '';
 			foreach ( (array) $event['bounce']['bouncedRecipients'] as $recipient ) {
 				$email  = isset( $recipient['emailAddress'] ) ? self::address( $recipient['emailAddress'] ) : '';
 				$detail = isset( $recipient['diagnosticCode'] ) ? (string) $recipient['diagnosticCode'] : '';
-				// A full mailbox or a short outage is not a dead address.
-				if ( $hard ) {
-					Bcsend_Contacts::suppress( $email, 'hard_bounce', $detail );
+				$person = '' !== $written_to ? $written_to : $email;
+				$send   = self::find_send( $message_id, $person );
+				if ( ! $send && Bcsend_Ses_Client::is_simulator( $person ) ) {
+					// Beacon's own test. That it arrived is all it should show.
+					continue;
 				}
-				self::update_send(
-					$message_id,
-					$email,
-					array(
-						'bounce_type' => $hard ? 'hard' : 'soft',
-						'bounced_at'  => Bcsend_Contacts::now(),
-					)
-				);
-				self::note_in_email_log( $message_id, ( $hard ? 'Bounced: ' : 'Delayed or refused for now: ' ) . $email . ' ' . $detail );
+
+				list( $type, $why ) = Bcsend_Reviews::classify( $event['bounce'], $recipient );
+				// Amazon puts the most useful part between < and >, which would be removed as if it were HTML.
+				$detail = substr( sanitize_text_field( str_replace( array( '<', '>' ), array( ' (', ')' ), $detail ) ), 0, 500 );
+				if ( 'hard' === $type ) {
+					Bcsend_Contacts::suppress( $email, 'hard_bounce', $detail );
+					if ( $email !== $person ) {
+						$type = 'dead';
+						$why  = 'forward';
+					}
+				}
+
+				self::update_bounce( $send, $type, $detail );
+				if ( in_array( $type, array( 'soft', 'dead', 'unclear' ), true ) && ! Bcsend_Contacts::suppressed( array( $person ) ) ) {
+					Bcsend_Reviews::add( $message_id, $person, $type, $why, $detail, $send );
+				}
+
+				if ( 'hard' === $type ) {
+					self::note_in_email_log( $message_id, 'Bounced: ' . $email . ' ' . $detail );
+				} elseif ( in_array( $type, array( 'soft', 'dead' ), true ) && ! Bcsend_Contacts::suppressed( array( $person ) ) ) {
+					self::note_in_email_log( $message_id, 'Not delivered: ' . $email . ' ' . $detail );
+				}
 			}
 		}
 
@@ -118,6 +134,9 @@ class Bcsend_Ses_Webhook {
 			}
 			foreach ( (array) $event['complaint']['complainedRecipients'] as $recipient ) {
 				$email = isset( $recipient['emailAddress'] ) ? self::address( $recipient['emailAddress'] ) : '';
+				if ( Bcsend_Ses_Client::is_simulator( $email ) && ! self::find_send( $message_id, $email ) ) {
+					continue;
+				}
 				Bcsend_Contacts::suppress( $email, 'spam_complaint' );
 				self::update_send( $message_id, $email, array( 'complained_at' => Bcsend_Contacts::now() ) );
 				self::note_in_email_log( $message_id, 'Reported as spam: ' . $email );
@@ -133,6 +152,47 @@ class Bcsend_Ses_Webhook {
 	 */
 	private static function address( $value ) {
 		return Bcsend_Contacts::normalize( preg_match( '/<([^<>]+)>/', $value, $m ) ? $m[1] : $value );
+	}
+
+	/**
+	 * The newsletter row a report is about.
+	 *
+	 * @param string $message_id SES message ID.
+	 * @param string $email      Address.
+	 * @return array|null
+	 */
+	private static function find_send( $message_id, $email ) {
+		global $wpdb;
+
+		$table = Bcsend_Contacts::table( 'sends' );
+
+		return '' === $message_id ? null : $wpdb->get_row( $wpdb->prepare( "SELECT id, mailing_id, sent_at, bounce_type FROM {$table} WHERE message_id = %s AND email = %s", $message_id, $email ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- The plugin's own table; its name is prefix + literal.
+	}
+
+	/**
+	 * Write a bounce on its newsletter row. Reports can come twice and in any
+	 * order, so one that says less never replaces one that says more.
+	 *
+	 * @param array|null $send   Newsletter row.
+	 * @param string     $type   Type from Bcsend_Reviews::classify().
+	 * @param string     $detail What the mail server said.
+	 * @return void
+	 */
+	private static function update_bounce( $send, $type, $detail ) {
+		global $wpdb;
+
+		$known = $send && isset( Bcsend_Reviews::RANK[ $send['bounce_type'] ] ) ? Bcsend_Reviews::RANK[ $send['bounce_type'] ] : 0;
+		if ( $send && Bcsend_Reviews::RANK[ $type ] > $known ) {
+			$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+				Bcsend_Contacts::table( 'sends' ),
+				array(
+					'bounce_type'   => $type,
+					'bounce_reason' => $detail,
+					'bounced_at'    => Bcsend_Contacts::now(),
+				),
+				array( 'id' => (int) $send['id'] )
+			);
+		}
 	}
 
 	/**

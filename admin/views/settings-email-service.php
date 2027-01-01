@@ -142,6 +142,50 @@ $bcsend_copy_labels  = array(
 			</p>
 		</td>
 	</tr>
+	<?php if ( Bcsend_Ses_Check::uses_amazon() ) : ?>
+		<?php $bcsend_check = Bcsend_Ses_Check::status(); ?>
+		<tr>
+			<th scope="row"><?php esc_html_e( 'Nightly Check', 'beacon-campaign-sender' ); ?></th>
+			<td>
+				<input type="hidden" name="<?php echo esc_attr( $bcsend_option ); ?>[ses_checks]" value="0" />
+				<label>
+					<input type="checkbox" name="<?php echo esc_attr( $bcsend_option ); ?>[ses_checks]" value="1" <?php checked( $settings['ses_checks'], 1 ); ?> />
+					<?php esc_html_e( 'Check the connection every night, and tell me on Mondays when there are addresses to review', 'beacon-campaign-sender' ); ?>
+				</label>
+				<p>
+					<span class="bcsend-status-badge <?php echo esc_attr( $bcsend_check[1] ); ?>"><?php echo esc_html( $bcsend_check[0] ); ?></span>
+					<?php echo esc_html( $bcsend_check[2] ); ?>
+				</p>
+				<p>
+					<button type="button" class="button bcsend-test-connection" data-service="ses-check"><?php esc_html_e( 'Check Now', 'beacon-campaign-sender' ); ?></button>
+					<span class="bcsend-test-result" id="bcsend-ses-check-test-result" style="display:inline-block;" role="status"></span>
+				</p>
+				<p class="description">
+					<?php esc_html_e( 'Beacon asks Amazon how your account stands and sends one email to Amazon\'s own test mailbox, which nobody reads. You only hear about it when something is wrong, and once when it works again: here in WordPress, by email, and by push if you use it.', 'beacon-campaign-sender' ); ?>
+					<br /><?php esc_html_e( 'When email does not go out, Beacon checks again every 15 minutes for an hour, then every hour for a day. It writes after 15 minutes, 4, 8, 16 and 24 hours, and after that checks only at night.', 'beacon-campaign-sender' ); ?>
+					<br /><?php esc_html_e( 'After a week without bounce reports, Beacon also causes one to see if it arrives. If Amazon emails you about bounces as well, you get a notice about this test. You can switch those emails off in Amazon SES, under your domain, Notifications, Email Feedback Forwarding.', 'beacon-campaign-sender' ); ?>
+					<br /><?php esc_html_e( 'This check runs on your website, so it cannot warn you when the whole website is down.', 'beacon-campaign-sender' ); ?>
+				</p>
+			</td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="bcsend-ses-alert-emails"><?php esc_html_e( 'Send Warnings To', 'beacon-campaign-sender' ); ?></label></th>
+			<td>
+				<textarea id="bcsend-ses-alert-emails" name="<?php echo esc_attr( $bcsend_option ); ?>[ses_alert_emails]" rows="3" class="regular-text" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>" aria-describedby="bcsend-ses-alert-emails-help" spellcheck="false"><?php echo esc_textarea( $settings['ses_alert_emails'] ); ?></textarea>
+				<?php foreach ( get_settings_errors( 'bcsend_settings' ) as $bcsend_error ) : ?>
+					<?php if ( 'bcsend_ses_alert_emails' === $bcsend_error['code'] ) : ?>
+						<p><span class="bcsend-test-result is-error" style="display:inline-block;"><?php echo esc_html( $bcsend_error['message'] ); ?></span></p>
+					<?php endif; ?>
+				<?php endforeach; ?>
+				<p class="description" id="bcsend-ses-alert-emails-help">
+					<?php
+					/* translators: 1: number of addresses, 2: email address */
+					echo esc_html( sprintf( __( 'Up to %1$d addresses, separated by commas or new lines. They also get the Monday email about addresses to review. Leave it empty to use the site\'s administration address, %2$s.', 'beacon-campaign-sender' ), Bcsend_Ses_Check::MAX_ADDRESSES, get_option( 'admin_email' ) ) );
+					?>
+				</p>
+			</td>
+		</tr>
+	<?php endif; ?>
 	<tr>
 		<th scope="row"><?php esc_html_e( 'Opens and Clicks', 'beacon-campaign-sender' ); ?></th>
 		<td>

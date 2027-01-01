@@ -25,7 +25,7 @@ define( 'BCSEND_VERSION', '1.2.0' );
 // only changes at release time). Bump when tables, capabilities, or stored
 // settings need a one-time upgrade pass; the pass runs once per site, not
 // on every request.
-define( 'BCSEND_DB_VERSION', '5' );
+define( 'BCSEND_DB_VERSION', '6' );
 define( 'BCSEND_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BCSEND_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'BCSEND_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
@@ -308,6 +308,8 @@ final class Bcsend_Plugin {
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-ses-webhook.php';
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-public-links.php';
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-mailings.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-reviews.php';
+		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-ses-check.php';
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-mail-outbox.php';
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-mail-alert.php';
 		require_once BCSEND_PLUGIN_DIR . 'includes/class-bcsend-brevo-import.php';
@@ -372,6 +374,7 @@ final class Bcsend_Plugin {
 		Bcsend_Mailings::init();
 		Bcsend_Mail_Outbox::init();
 		Bcsend_Mail_Alert::init();
+		Bcsend_Ses_Check::init();
 		Bcsend_Devices::init();
 		Bcsend_Web_Push::init();
 		add_filter( 'cron_schedules', array( $this, 'add_cron_schedules' ) );
@@ -602,12 +605,13 @@ final class Bcsend_Plugin {
 		Bcsend_Activator::migrate_settings_public();
 
 		global $wpdb;
-		$last_table = Bcsend_Contacts::table( 'outbox' );
+		$last_table = Bcsend_Contacts::table( 'reviews' );
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $last_table ) ) ) !== $last_table ) {
 			// Not remembered as done, so the next page view tries again.
 			Bcsend_Logger::log( 'settings', 'The database tables could not be created: ' . $wpdb->last_error, '', 'error' );
 			return;
 		}
+		Bcsend_Reviews::adopt_old();
 
 		update_option( 'bcsend_db_version', BCSEND_DB_VERSION );
 	}

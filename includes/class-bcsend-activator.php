@@ -147,6 +147,7 @@ class Bcsend_Activator {
 			message_id varchar(100) DEFAULT NULL,
 			error_message varchar(500) DEFAULT NULL,
 			bounce_type varchar(10) DEFAULT NULL,
+			bounce_reason varchar(500) DEFAULT NULL,
 			created_at datetime NOT NULL,
 			sent_at datetime DEFAULT NULL,
 			opened_at datetime DEFAULT NULL,
@@ -172,6 +173,27 @@ class Bcsend_Activator {
 			PRIMARY KEY  (id),
 			KEY next_try_at (next_try_at),
 			KEY log_id (log_id)
+		) $charset_collate;"
+		);
+		dbDelta(
+			"CREATE TABLE {$prefix}reviews (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			message_id varchar(100) NOT NULL,
+			email varchar(191) NOT NULL,
+			type varchar(10) NOT NULL,
+			why varchar(20) NOT NULL,
+			detail varchar(500) NOT NULL DEFAULT '',
+			mailing_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			log_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			about varchar(190) NOT NULL DEFAULT '',
+			state varchar(10) NOT NULL DEFAULT 'open',
+			sent_at datetime DEFAULT NULL,
+			created_at datetime NOT NULL,
+			told_at datetime DEFAULT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY message_email (message_id(90),email(100)),
+			KEY state (state),
+			KEY email (email)
 		) $charset_collate;"
 		);
 	}

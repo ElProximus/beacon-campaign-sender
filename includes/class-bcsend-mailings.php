@@ -651,7 +651,9 @@ class Bcsend_Mailings {
 			$wpdb->prepare(
 				"SELECT COALESCE(SUM(status = 'sent'), 0) AS sent,
 					COALESCE(SUM(status = 'sent' AND bounce_type = 'hard'), 0) AS hardBounces,
-					COALESCE(SUM(status = 'sent' AND bounce_type = 'soft'), 0) AS softBounces,
+					COALESCE(SUM(status = 'sent' AND bounce_type IN ('soft', 'dead')), 0) AS softBounces,
+					COALESCE(SUM(status = 'sent' AND bounce_type = 'auto'), 0) AS autoReplies,
+					COALESCE(SUM(status = 'sent' AND bounce_type = 'unclear' AND opened_at IS NULL AND complained_at IS NULL), 0) AS unclear,
 					COUNT(complained_at) AS complaints, COUNT(opened_at) AS uniqueViews,
 					COUNT(clicked_at) AS uniqueClicks, COUNT(unsubscribed_at) AS unsubscriptions
 				FROM {$sends} WHERE mailing_id = %d",
@@ -661,9 +663,38 @@ class Bcsend_Mailings {
 		);
 		$row   = array_map( 'intval', (array) $row );
 
-		$row['delivered'] = $row['sent'] - $row['hardBounces'] - $row['softBounces'];
+		// An automatic reply proves delivery, and so does opening. What Amazon could not explain is not counted as delivered, but not as a bounce either.
+		$row['delivered'] = $row['sent'] - $row['hardBounces'] - $row['softBounces'] - $row['unclear'];
 
 		return array( 'globalStats' => $row );
+	}
+
+	/**
+	 * How many people a finished newsletter reached, in one line.
+	 *
+	 * @param int $id Mailing ID.
+	 * @return string '' when Brevo sent it.
+	 */
+	public static function delivery_line( $id ) {
+		$stats = $id >= self::FIRST_ID ? self::stats( $id ) : null;
+		$stats = isset( $stats['globalStats'] ) ? $stats['globalStats'] : array();
+		if ( empty( $stats['sent'] ) ) {
+			return '';
+		}
+
+		/* translators: 1: number delivered, 2: number sent */
+		$line   = sprintf( __( '%1$d of %2$d delivered.', 'beacon-campaign-sender' ), $stats['delivered'], $stats['sent'] );
+		$failed = $stats['hardBounces'] + $stats['softBounces'];
+		if ( $failed ) {
+			/* translators: %d: number of people */
+			$line .= ' ' . sprintf( __( '%d not delivered.', 'beacon-campaign-sender' ), $failed );
+		}
+		if ( ! empty( $stats['unclear'] ) ) {
+			/* translators: %d: number of people */
+			$line .= ' ' . sprintf( __( '%d unclear.', 'beacon-campaign-sender' ), $stats['unclear'] );
+		}
+
+		return $line;
 	}
 
 	/**

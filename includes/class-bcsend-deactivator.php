@@ -77,6 +77,8 @@ class Bcsend_Deactivator {
 
 		wp_clear_scheduled_hook( 'bcsend_probe_loopback_tls' );
 		Bcsend_Mailings::pause_all();
+		// The nightly check starts afresh when the plugin is switched on again.
+		delete_option( Bcsend_Ses_Check::OPTION );
 
 		// Flush rewrite rules.
 		flush_rewrite_rules();

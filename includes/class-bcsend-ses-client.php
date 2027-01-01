@@ -196,6 +196,40 @@ class Bcsend_Ses_Client {
 	}
 
 	/**
+	 * Write to one of Amazon's own test mailboxes. Nobody gets this email, and it
+	 * counts neither for the daily limit nor for the account's reputation.
+	 *
+	 * @param string $mailbox success or bounce.
+	 * @param string $subject Subject.
+	 * @return array|WP_Error Array with messageId.
+	 */
+	public function send_test( $mailbox, $subject ) {
+		$settings = get_option( 'bcsend_settings', array() );
+
+		return $this->send(
+			array(
+				'sender'      => array(
+					'name'  => isset( $settings['brevo_sender_name'] ) ? $settings['brevo_sender_name'] : '',
+					'email' => isset( $settings['brevo_sender_email'] ) ? $settings['brevo_sender_email'] : '',
+				),
+				'to'          => array( array( 'email' => $mailbox . '@simulator.amazonses.com' ) ),
+				'subject'     => $subject,
+				'textContent' => $subject,
+			)
+		);
+	}
+
+	/**
+	 * Whether an address is one of Amazon's test mailboxes.
+	 *
+	 * @param string $email Address.
+	 * @return bool
+	 */
+	public static function is_simulator( $email ) {
+		return (bool) preg_match( '/@simulator\.amazonses\.com$/i', $email );
+	}
+
+	/**
 	 * The kind of a client error (see the class description).
 	 *
 	 * @param mixed $error Error.

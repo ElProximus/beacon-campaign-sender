@@ -179,6 +179,7 @@ class Bcsend_Privacy {
 		$email    = Bcsend_Contacts::normalize( $email_address );
 		$removed  = Bcsend_Contacts::delete( $email );
 		$removed  = (bool) $wpdb->delete( $wpdb->prefix . 'bcsend_sends', array( 'email' => $email ) ) || $removed;
+		$removed  = (bool) $wpdb->delete( Bcsend_Contacts::table( 'reviews' ), array( 'email' => $email ) ) || $removed; // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
 		$stops    = Bcsend_Contacts::table( 'suppressions' );
 		$retained = (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$stops} WHERE email = %s", $email ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 

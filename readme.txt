@@ -65,6 +65,8 @@ You need your own AWS account. Amazon bills you directly for what you send.
 4. In Amazon SNS, make a topic, paste its ARN in the same screen and save. Add an HTTPS subscription to the topic with the address shown there, and choose the topic for bounces and complaints of your domain in SES. Newsletters need this, so Beacon can stop writing to dead addresses.
 5. Coming from Brevo? Press Copy From Brevo before you switch newsletters to Amazon. The two are separate systems: Beacon copies once and does not keep them in step, so check Brevo yourself for anyone who unsubscribes there later.
 
+Beacon checks the connection every night with one email to Amazon's test mailbox. Amazon bills it like any other email, about 30 a month. `ses:GetAccount` lets the check see whether your account is paused, under review or close to its daily limit.
+
 The keys can also be set in `wp-config.php` with `BCSEND_SES_ACCESS_KEY` and `BCSEND_SES_SECRET_KEY`.
 
 = How fast are newsletters sent through Amazon SES? =
@@ -260,6 +262,11 @@ Beacon Campaign Sender bundles the Firebase JavaScript SDK (compat builds) for w
 * New: disconnect Brevo by deleting its saved key
 * New: personal data export and erasure include newsletter contacts
 * New: opens and clicks can be switched off (Amazon SES)
+* New: To Review on the Contacts screen lists addresses an email did not reach, with the reason in plain words and the buttons Take Off List and Keep. Beacon never takes anyone off by itself; dead addresses and spam complaints are still blocked at once (Amazon SES)
+* New: automatic replies no longer count as bounces, and the reason for every bounce is kept. The queue shows how many people a newsletter reached (Amazon SES)
+* New: an email on Monday morning when there are new addresses to review, and only then (Amazon SES)
+* New: a nightly check that Amazon answers, that your account may send and that it takes a real email, plus a test of the bounce reports after a week without any. Beacon only tells you when something is wrong, and once when it works again. Check Now and an on/off switch are under Settings > Email Service
+* New: when email stops going out through Amazon, Beacon checks again every 15 minutes for an hour and then every hour for a day, warns after 15 minutes, 4, 8, 16 and 24 hours, and says so in wp-admin until it works again. Choose who gets the warnings under Settings > Email Service (Amazon SES)
 * Changed: with email routing on, WordPress email that Brevo cannot take goes to your web host, and the site's administrator gets one email a day about it
 * Changed: email routing respects the `wp_mail_content_type` filter, and accepts named attachments
 * Changed: sign-ups are limited to 200 an hour for the whole site. Filter: `bcsend_subscribe_limits`

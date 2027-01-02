@@ -1242,7 +1242,8 @@
     background: #f6f7f7;
 }
 
-.bcsend-social-media-item img {
+.bcsend-social-media-item img,
+.bcsend-social-media-item video {
     width: 100%;
     height: 100%;
     object-fit: cover;

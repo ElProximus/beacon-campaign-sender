@@ -529,10 +529,10 @@
             }
 
             var mediaFrame = wp.media({
-                title: 'Choose Platform Images',
-                library: { type: 'image' },
+                title: 'Choose Images or Videos',
+                library: { type: ['image', 'video'] },
                 multiple: 'add',
-                button: { text: 'Use Images' }
+                button: { text: 'Use Selected' }
             });
 
             mediaFrame.on('open', function() {
@@ -558,7 +558,7 @@
                     var attachment = item.toJSON();
                     items.push({
                         id: attachment.id || 0,
-                        type: 'image',
+                        type: attachment.type === 'video' ? 'video' : 'image',
                         url: attachment.url,
                         alt: attachment.alt || attachment.title || '',
                         title: attachment.title || '',
@@ -567,7 +567,7 @@
                 });
 
                 self.setPlatformMedia(platform, self.mergeMediaItems(self.getPlatformMedia(platform), items));
-                Bcsend.notify('Platform images updated for ' + self.getPlatformRule(platform).label + '.', 'success');
+                Bcsend.notify('Media updated for ' + self.getPlatformRule(platform).label + '.', 'success');
             });
 
             this.socialMediaFrames[platform] = mediaFrame;
@@ -725,18 +725,23 @@
                     return;
                 }
 
+                // A video shows its own first picture.
+                var preview = item.type === 'video'
+                    ? '<video src="' + Bcsend.escapeHtml(item.url) + '#t=0.1" preload="metadata" muted playsinline aria-label="' + Bcsend.escapeHtml(item.title || 'Video') + '"></video>'
+                    : '<img src="' + Bcsend.escapeHtml(thumb) + '" alt="" />';
+
                 $list.append(
                     '<div class="bcsend-social-media-item" data-platform="' + platform + '" data-url="' + Bcsend.escapeHtml(item.url || '') + '">' +
-                    '<img src="' + Bcsend.escapeHtml(thumb) + '" alt="" />' +
+                    preview +
                     '<button type="button" class="bcsend-social-media-remove" data-platform="' + platform + '" data-url="' + Bcsend.escapeHtml(item.url || '') + '">&times;</button>' +
                     '</div>'
                 );
             });
 
             if (items.length && platform === 'shared') {
-                $help.text(items.length === 1 ? '1 shared image selected.' : items.length + ' shared images selected.');
+                $help.text(items.length === 1 ? '1 shared file selected.' : items.length + ' shared files selected.');
             } else if (items.length) {
-                $help.text(items.length === 1 ? '1 platform-specific image selected.' : items.length + ' platform-specific images selected.');
+                $help.text(items.length === 1 ? '1 platform-specific file selected.' : items.length + ' platform-specific files selected.');
             } else if (fallbackCount) {
                 $help.text(fallbackCount === 1 ? 'No platform-specific media selected. 1 Content Library image will be used as fallback.' : 'No platform-specific media selected. ' + fallbackCount + ' Content Library images will be used as fallback.');
             } else {

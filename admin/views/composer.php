@@ -520,7 +520,7 @@ if ( ! empty( $social_posts ) ) {
 								<label><?php esc_html_e( 'Media', 'beacon-campaign-sender' ); ?></label>
 								<div class="bcsend-social-media-actions">
 									<button type="button" class="button bcsend-social-media-pick" data-platform="shared">
-										<?php esc_html_e( 'Choose Images', 'beacon-campaign-sender' ); ?>
+										<?php esc_html_e( 'Choose Images or Videos', 'beacon-campaign-sender' ); ?>
 									</button>
 									<button type="button" class="button-link-delete bcsend-social-media-clear" data-platform="shared">
 										<?php esc_html_e( 'Clear', 'beacon-campaign-sender' ); ?>
@@ -645,7 +645,7 @@ if ( ! empty( $social_posts ) ) {
 											<button type="button"
 													class="button bcsend-social-media-pick"
 													data-platform="<?php echo esc_attr( $platform_slug ); ?>">
-												<?php esc_html_e( 'Choose Platform-Specific Images', 'beacon-campaign-sender' ); ?>
+												<?php esc_html_e( 'Choose Platform-Specific Media', 'beacon-campaign-sender' ); ?>
 											</button>
 											<button type="button"
 													class="button-link-delete bcsend-social-media-clear"
